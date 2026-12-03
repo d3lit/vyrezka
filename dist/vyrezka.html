@@ -1418,6 +1418,13 @@ input[type="color"] {
 .scene-card .ctl.voice span { flex: 1; }
 .scene-card .ctl.voice span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 
+/* этап проработки в Les.Story */
+.les-stage { border: 1px solid var(--line, #d8d0bf); border-radius: 8px; padding: 10px; margin: 0 0 12px; background: rgba(215, 38, 30, 0.04); display: grid; gap: 8px; }
+.les-stage .les-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.les-stage p { margin: 0; line-height: 1.35; }
+.les-stage.on { background: rgba(215, 38, 30, 0.1); border-color: #d7261e; }
+.small { font-size: 12px; }
+
 </style>
 </head>
 <body>
@@ -1605,6 +1612,16 @@ input[type="color"] {
   <section class="tab" id="tab-story" role="tabpanel">
     <aside class="panel story-left">
       <h2>Сочинить историю</h2>
+      <div class="les-stage" id="lesStage">
+        <div class="les-head"><b>Проработка в Les.Story</b> <span><a href="https://claude.ai/artifact/8vwaKU9N1PNivc9xrN3R5z" target="_blank" rel="noopener" class="muted">открыть ↗</a> · <a href="https://claude.ai/referral/lO-RI6Xuuw?s=claude_ai" target="_blank" rel="noopener" class="muted" title="Les.Story работает внутри claude.ai">нет Claude?</a></span></div>
+        <p class="muted small" id="lesInfo">Продумайте структуру, персонажей и места в Les.Story, сохраните проект (Файл → JSON) и загрузите сюда: сцены соберутся по битам, а у каждого персонажа будет свой «актёр» из старых газет.</p>
+        <div class="row">
+          <label class="btn sm grow">Загрузить проект Les.Story<input type="file" id="lesFile" accept=".json,application/json" hidden></label>
+          <button class="btn sm" id="lesDrop" hidden title="Сочинять без проекта Les.Story">✕</button>
+        </div>
+        <label class="check"><input type="checkbox" id="sCast" checked> <span>Кастинг персонажей из газет</span></label>
+        <button class="btn sm" id="lesSend" title="Скачать текущую историю как проект Les.Story, чтобы доработать структуру">Отправить историю в Les.Story</button>
+      </div>
       <label class="field"><span>О чём</span><input id="sTheme" placeholder="дирижабль, Париж, пропавший изобретатель"></label>
       <div class="row2">
         <label class="field"><span>Жанр</span><select id="sGenre"></select></label>
@@ -1950,6 +1967,8 @@ window.V = window.V || {};
       .sort((a, b) => b.s - a.s)
       .map((x) => x.f);
   };
+  /** Приглашение в Claude для тех, у кого его ещё нет (реферальная ссылка автора проекта) */
+  U.CLAUDE_REF = "https://claude.ai/referral/lO-RI6Xuuw?s=claude_ai";
   U.cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
   U.titleCase = (s) =>
     String(s || "")
@@ -3574,6 +3593,94 @@ window.V = window.V || {};
     );
   };
 
+  /**
+   * Иллюстрации и фотографии на полосе: участки, где нет распознанного текста, но много краски.
+   * Возвращает прямоугольники в координатах полосы {x, y, w, h, score, aspect}, от лучших к худшим.
+   * Без распознанного текста (журналы) возвращает [] — там работает обычная автонарезка.
+   */
+  Src.pictures = async (page, { max = 6 } = {}) => {
+    if (page._pics) return page._pics.slice(0, max);
+    const words = (await Src.words(page).catch(() => [])).filter((w) => w.w > 0 && w.h > 0);
+    if (words.length < 40) return [];
+    const { img, scale } = await Src.pageImage(page, 900);
+    const IW = img.naturalWidth || img.width, IH = img.naturalHeight || img.height;
+    const g = Math.max(6, Math.round(Math.max(IW, IH) / 110)); // клетка сетки, px картинки
+    const GW = Math.ceil(IW / g), GH = Math.ceil(IH / g), N = GW * GH;
+    const c = U.canvas(IW, IH), x = c.getContext("2d", { willReadFrequently: true });
+    x.drawImage(img, 0, 0, IW, IH);
+    let d;
+    try { d = x.getImageData(0, 0, IW, IH).data; } catch (e) { return []; }
+    // клетки с текстом: рамка каждого слова с запасом в пол-высоты строки
+    const text = new Uint8Array(N);
+    for (const w of words) {
+      const p = w.h * 0.45;
+      const x0 = Math.floor(((w.x - p) * scale) / g), x1 = Math.floor(((w.x + w.w + p) * scale) / g);
+      const y0 = Math.floor(((w.y - p * 0.6) * scale) / g), y1 = Math.floor(((w.y + w.h + p * 0.6) * scale) / g);
+      for (let yy = Math.max(0, y0); yy <= Math.min(GH - 1, y1); yy++)
+        for (let xx = Math.max(0, x0); xx <= Math.min(GW - 1, x1); xx++) text[yy * GW + xx] = 1;
+    }
+    // тон бумаги — светлый процентиль; «краска» — пиксели заметно темнее бумаги
+    const hist = new Uint32Array(256);
+    for (let i = 0; i < d.length; i += 16) hist[(d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) | 0]++;
+    let acc = 0, tot = 0, paper = 220;
+    for (let v = 0; v < 256; v++) tot += hist[v];
+    for (let v = 255; v >= 0; v--) { acc += hist[v]; if (acc > tot * 0.3) { paper = v; break; } }
+    const inkT = paper * 0.72;
+    const pic = new Uint8Array(N);
+    for (let gy = 0; gy < GH; gy++)
+      for (let gx = 0; gx < GW; gx++) {
+        if (text[gy * GW + gx]) continue;
+        let ink = 0, n = 0, sum = 0, sum2 = 0;
+        for (let yy = gy * g; yy < Math.min(IH, gy * g + g); yy += 2)
+          for (let xx = gx * g; xx < Math.min(IW, gx * g + g); xx += 2) {
+            const o = (yy * IW + xx) * 4, v = d[o] * 0.3 + d[o + 1] * 0.59 + d[o + 2] * 0.11;
+            n++; sum += v; sum2 += v * v; if (v < inkT) ink++;
+          }
+        const mean = sum / n, sd = Math.sqrt(Math.max(0, sum2 / n - mean * mean));
+        // фото — серое поле или растр, рисунок — много штрихов
+        if (ink / n > 0.22 || (mean < paper * 0.82 && sd > 10)) pic[gy * GW + gx] = 1;
+      }
+    // склеиваем соседние клетки (зазор в одну клетку) и собираем связные области
+    const lab = new Int32Array(N), comps = [];
+    const stack = [];
+    for (let i = 0; i < N; i++) {
+      if (!pic[i] || lab[i]) continue;
+      const cp = { x0: 1e9, y0: 1e9, x1: -1, y1: -1, n: 0 };
+      lab[i] = comps.length + 1;
+      stack.push(i);
+      while (stack.length) {
+        const p = stack.pop(), px = p % GW, py = (p / GW) | 0;
+        cp.n++;
+        if (px < cp.x0) cp.x0 = px; if (px > cp.x1) cp.x1 = px;
+        if (py < cp.y0) cp.y0 = py; if (py > cp.y1) cp.y1 = py;
+        // соседи вплотную: белый промежуток даже в одну клетку разделяет снимки на фотополосе
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const qx = px + dx, qy = py + dy;
+            if (qx < 0 || qy < 0 || qx >= GW || qy >= GH) continue;
+            const q = qy * GW + qx;
+            if (pic[q] && !lab[q]) { lab[q] = lab[i]; stack.push(q); }
+          }
+      }
+      comps.push(cp);
+    }
+    const out = [];
+    for (const cp of comps) {
+      const cw = cp.x1 - cp.x0 + 1, ch = cp.y1 - cp.y0 + 1;
+      const fill = cp.n / (cw * ch), areaF = (cw * ch) / N;
+      if (areaF < 0.012 || cw < GW * 0.07 || ch < GH * 0.05 || fill < 0.4) continue;
+      const aspect = cw / ch;
+      if (aspect > 4 || aspect < 0.2) continue; // линейки и колонтитулы
+      if (cp.y0 < GH * 0.1 && aspect > 1.5) continue; // шапка газеты
+      // крупные, плотные и «портретные» области лучше
+      const score = Math.sqrt(areaF) * fill * (aspect < 1.4 ? 1.25 : 1) * (areaF > 0.45 ? 0.3 : 1);
+      out.push({ x: (cp.x0 * g) / scale, y: (cp.y0 * g) / scale, w: (cw * g) / scale, h: (ch * g) / scale, score, aspect });
+    }
+    out.sort((a, b) => b.score - a.score);
+    page._pics = out;
+    return out.slice(0, max);
+  };
+
   Src.words = async (page) => {
     if (!page.wordsFn) return [];
     if (!page._words)
@@ -3606,7 +3713,7 @@ window.V = window.V || {};
     // ссылка на координаты слов есть не во всех ответах — собираем её из идентификатора скана
     const svcId = (base.split("/iiif/")[1] || "").replace(/:/g, "/");
     const wordsUrl = r.word_coordinates_url
-      ? r.word_coordinates_url.replace(/&q=[^&]*/, "")
+      ? r.word_coordinates_url.replace(/&q=[^&]*/, "").replace(/&relevant_snippet=[^&]*/, "")
       : svcId.startsWith("service/ndnp/")
         ? `https://tile.loc.gov/text-services/word-coordinates-service?segment=/${svcId}.xml&format=alto_xml`
         : "";
@@ -7739,24 +7846,46 @@ window.V = window.V || {};
   const U = V.U;
   const Sil = (V.Sil = { available: null });
 
-  /** Есть ли локальный сервер с моделью (tools/server.mjs) */
+  /* Два способа выделить объект:
+     1) локальный сервер (tools/server.mjs) — быстро, работает и без интернета;
+     2) модель прямо в браузере (IMG.LY background-removal, ISNet): грузится из CDN один раз (~40 МБ) и кэшируется. */
+  const LIB_URL = "https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm";
+  Sil.mode = null; // "server" | "browser"
   Sil.check = async () => {
     if (Sil.available != null) return Sil.available;
-    if (location.protocol === "file:") return (Sil.available = false);
-    try {
-      const r = await fetch("/api/silhouette", { cache: "no-store" });
-      Sil.available = r.ok;
-    } catch (e) {
-      Sil.available = false;
+    if (location.protocol !== "file:") {
+      try {
+        const r = await fetch("/api/silhouette", { cache: "no-store" });
+        if (r.ok) { Sil.mode = "server"; return (Sil.available = true); }
+      } catch (e) {
+        /* сервера нет — попробуем браузерную модель */
+      }
     }
-    return Sil.available;
+    if (U.ls.get("silBrowser", "1") === "1" && navigator.onLine !== false) {
+      try {
+        await Promise.race([Sil.lib(), new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 20000))]);
+        Sil.mode = "browser";
+        return (Sil.available = true);
+      } catch (e) {
+        Sil._lib = null;
+      }
+    }
+    Sil.mode = null;
+    return (Sil.available = false);
   };
+  Sil.lib = () => (Sil._lib = Sil._lib || import(LIB_URL));
   Sil.HOWTO =
-    "Силуэты вырезает модель на локальном сервере. В папке «tools» выполните: npm install, затем npm start — и откройте http://localhost:8642";
+    "Силуэты вырезает модель ISNet. Нужен интернет (модель загрузится в браузер один раз) или локальный сервер: в папке «tools» выполните npm install, затем npm start и откройте http://localhost:8642";
 
   /** Маска модели: холст того же размера с альфа-каналом */
   Sil.mask = async (canvas) => {
     const blob = await U.toBlob(canvas, "image/png");
+    if (Sil.mode === "browser") {
+      const lib = await Sil.lib();
+      const fn = lib.removeBackground || (lib.default && lib.default.removeBackground) || lib.default;
+      const out = await fn(blob, { model: "isnet_quint8", output: { format: "image/png" } });
+      return U.blobToCanvas(out);
+    }
     const r = await fetch("/api/silhouette", {
       method: "POST",
       headers: { "content-type": "image/png" },
@@ -7939,6 +8068,346 @@ window.V = window.V || {};
     const res = U.canvas(bb.x1 - bb.x0 + 1, bb.y1 - bb.y0 + 1);
     res.getContext("2d").drawImage(out, -bb.x0, -bb.y0);
     return { canvas: res, cover };
+  };
+})(window.V);
+
+</script>
+<script>
+/* Кастинг: у каждого персонажа истории — один «актёр» из старых газет.
+   Ищем в архиве полосы, где слово про персонажа стоит в подписи под иллюстрацией, вырезаем фигуру силуэтом
+   (или овалом-камеей, если модель силуэтов недоступна) и дальше ставим эту же вырезку во все сцены с ним. */
+(function (V) {
+  "use strict";
+  const U = V.U;
+  const Cast = (V.Cast = {});
+
+  /* кто это: русские слова → английские слова, которыми газеты подписывали фотографии */
+  const PERSON = {
+    девоч: "girl",
+    девушк: "girl",
+    школьниц: "schoolgirl",
+    мальчик: "boy",
+    мальчишк: "boy",
+    школьник: "schoolboy",
+    парен: "youth",
+    юнош: "youth",
+    женщин: "woman",
+    дам: "lady",
+    мать: "mother",
+    мама: "mother",
+    мамы: "mother",
+    отец: "father",
+    папа: "father",
+    старик: "old man",
+    старух: "old woman",
+    бабушк: "grandmother",
+    дедушк: "grandfather",
+    вдов: "widow",
+    невест: "bride",
+    жених: "groom",
+    жена: "wife",
+    муж: "husband",
+    ребён: "baby",
+    ребен: "baby",
+    дети: "children",
+    солдат: "soldier",
+    офицер: "officer",
+    генерал: "general",
+    полицейск: "policeman",
+    полиц: "police",
+    участков: "policeman",
+    милиционер: "policeman",
+    сыщик: "detective",
+    детектив: "detective",
+    шпион: "spy",
+    бандит: "bandit",
+    доктор: "doctor",
+    врач: "physician",
+    медсестр: "nurse",
+    учител: "teacher",
+    профессор: "professor",
+    учён: "scientist",
+    учен: "scientist",
+    изобретател: "inventor",
+    инженер: "engineer",
+    рабоч: "workman",
+    электрик: "electrician",
+    шахтёр: "miner",
+    шахтер: "miner",
+    фермер: "farmer",
+    крестьян: "farmer",
+    моряк: "sailor",
+    капитан: "captain",
+    лётчи: "aviator",
+    летчи: "aviator",
+    пилот: "aviator",
+    шофёр: "chauffeur",
+    шофер: "chauffeur",
+    судья: "judge",
+    адвокат: "lawyer",
+    прокурор: "prosecutor",
+    присяжн: "jury",
+    сенатор: "senator",
+    мэр: "mayor",
+    президент: "president",
+    король: "king",
+    королев: "queen",
+    принц: "prince",
+    принцесс: "princess",
+    актрис: "actress",
+    актёр: "actor",
+    актер: "actor",
+    певиц: "singer",
+    певец: "singer",
+    танцовщ: "dancer",
+    балерин: "ballerina",
+    клоун: "clown",
+    фокусник: "magician",
+    боксёр: "boxer",
+    боксер: "boxer",
+    спортсмен: "athlete",
+    журналист: "reporter",
+    репортёр: "reporter",
+    репортер: "reporter",
+    управдом: "landlady",
+    хозяйк: "landlady",
+    сосед: "neighbor",
+    торговец: "merchant",
+    продав: "salesman",
+    банкир: "banker",
+    миллионер: "millionaire",
+    священник: "clergyman",
+    пастор: "pastor",
+    монахин: "nun",
+    собак: "dog",
+    пёс: "dog",
+    пес: "dog",
+    кошк: "cat",
+    кот: "cat",
+    лошад: "horse",
+    конь: "horse",
+    робот: "robot",
+  };
+  const ARCH = {
+    Наставник: "old man",
+    Тень: "villain",
+    Трикстер: "clown",
+    Вестник: "messenger",
+    Страж: "guard",
+  };
+
+  /** Поисковые слова для персонажа: от самых точных к общим */
+  Cast.queries = (ch) => {
+    if (Array.isArray(ch.query_en) && ch.query_en.length)
+      return ch.query_en.slice(0, 4);
+    const text = [ch.look, ch.role, ch.proto, ch.desc, ch.name]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    const found = [];
+    for (const raw of text.split(/[^\p{L}-]+/u)) {
+      if (raw.length < 3) continue;
+      if (/^[a-z-]+$/.test(raw)) continue;
+      const key = Object.keys(PERSON)
+        .filter((k) => raw.startsWith(k) && (k.length > 4 || raw.length <= k.length + 3))
+        .sort((a, b) => b.length - a.length)[0];
+      if (key && !found.includes(PERSON[key])) found.push(PERSON[key]);
+    }
+    if (!found.length && ARCH[ch.arch]) found.push(ARCH[ch.arch]);
+    if (!found.length) {
+      const first =
+        String(ch.name || "")
+          .trim()
+          .split(/\s+/)[0] || "";
+      found.push(/[ая]$/i.test(first) ? "woman" : "man");
+    }
+    return found.slice(0, 3);
+  };
+
+  /** Персонажи, которые есть в тексте сцены: по имени (основа 4+ букв) */
+  Cast.inText = (cast, text) => {
+    const t = " " + String(text || "").toLowerCase().replace(/ё/g, "е") + " ";
+    return cast.filter((c) =>
+      String(c.name || "")
+        .toLowerCase()
+        .replace(/ё/g, "е")
+        .split(/[\s.,]+/)
+        .filter((w) => w.length >= 3)
+        .some((w) => {
+          // основа имени без окончания + до трёх букв окончания, по границам слова: «Вера» → «Веру», «Веры»
+          const stem = w.length >= 4 ? w.replace(/[аяоеыиуйь]$/, "") : w;
+          // беглая гласная: «Кравец» → «Кравца», «Орёл» → «Орла»
+          const alt = /[^аеиоуыяю][её][цклнр]$/.test(w) ? w.slice(0, -2) + w.slice(-1) : "";
+          return [stem, alt].filter(Boolean).some((st) => new RegExp("[^а-яa-z]" + st.replace(/[^а-яa-z-]/g, "") + "[а-я]{0,3}[^а-яa-z]").test(t));
+        }),
+    );
+  };
+
+  /** Лучшая иллюстрация полосы для запроса: та, в подписи или рядом с которой стоит искомое слово */
+  async function bestPicture(page, terms) {
+    const pics = await V.Src.pictures(page, { max: 8 });
+    if (!pics.length) return null;
+    const words = await V.Src.words(page).catch(() => []);
+    const hit = (w) =>
+      terms.some((t) =>
+        t.split(" ").some(
+          (p) =>
+            p.length > 2 &&
+            w.text
+              .toLowerCase()
+              .replace(/[^a-z]/g, "")
+              .startsWith(p),
+        ),
+      );
+    const hits = words.filter(hit);
+    let best = null;
+    for (const p of pics) {
+      // подпись под картинкой (до трети её высоты ниже) или сбоку
+      // слово в подписи прямо под снимком (или в строке над ним) — это его подпись
+      const cap = hits.filter((w) => w.x + w.w > p.x - p.w * 0.05 && w.x < p.x + p.w * 1.05 && ((w.y > p.y + p.h * 0.8 && w.y < p.y + p.h * 1.3) || (w.y > p.y - p.h * 0.15 && w.y < p.y))).length;
+      const near = cap || hits.filter((w) => w.x + w.w > p.x - p.w * 0.3 && w.x < p.x + p.w * 1.3 && w.y > p.y - p.h * 0.3 && w.y < p.y + p.h * 1.6).length;
+      // один человек — портретный снимок умеренного размера; фотополоса или толпа — хуже
+      const portrait = p.aspect > 0.4 && p.aspect < 1.05 ? 1.5 : p.aspect < 1.4 ? 1 : 0.6;
+      const areaF = (p.w * p.h) / (page.width * page.height || 1);
+      const size = areaF > 0.2 ? 0.25 : areaF > 0.1 ? 0.7 : 1;
+      const s = p.score * portrait * size * (cap ? 4 : near ? 1.8 : 1);
+      if (!best || s > best.s) best = { ...p, s, near };
+    }
+    return best;
+  }
+
+  /** Вырезать фигуру из холста: силуэт, если модель есть; иначе — овальная камея с бумажной каймой */
+  Cast.cutFigure = async (canvas, { seed = 1 } = {}) => {
+    if (await V.Sil.check()) {
+      try {
+        const { canvas: sil, cover } = await V.Sil.cut(canvas, { seed });
+        if (sil && cover > 0.06 && cover < 0.93)
+          return { canvas: sil, silhouette: true };
+      } catch (e) {
+        /* модель не справилась — делаем камею */
+      }
+    }
+    const w = canvas.width,
+      h = canvas.height;
+    const c = V.Cut.make(
+      canvas,
+      V.Cut.ellipse(w / 2, h / 2, w * 0.47, h * 0.48, 64),
+      { edge: "clean", border: Math.max(4, Math.min(w, h) * 0.025), seed },
+    );
+    return { canvas: c, silhouette: false };
+  };
+
+  /**
+   * Найти и вырезать «актёра» для персонажа.
+   * ch: {id, name, look?, role?, query_en?, img?} — img (dataURL/URL) — свой образ персонажа, он важнее архива.
+   * Возвращает id вырезки в библиотеке или null.
+   */
+  Cast.character = async (
+    ch,
+    { from, to, used = new Set(), log = () => {}, signal } = {},
+  ) => {
+    const meta0 = { character: ch.name, castId: ch.id || ch.name };
+    const r = U.rng(
+      U.hash2
+        ? Math.floor(U.hash2(String(ch.name).length, 7) * 1e9)
+        : Date.now(),
+    );
+    if (ch.img) {
+      try {
+        const blob = await (await fetch(ch.img)).blob();
+        const src = await U.blobToCanvas(blob);
+        const { canvas, silhouette } = await Cast.cutFigure(src, {
+          seed: r.int(1, 1e9),
+        });
+        const id = await V.Lib.add(
+          canvas,
+          { ...meta0, title: "Образ персонажа", source: "les", silhouette },
+          "cut",
+        );
+        log(
+          `${ch.name}: взят образ из проекта${silhouette ? ", вырезан силуэтом" : ""}`,
+          "ok",
+        );
+        return id;
+      } catch (e) {
+        log(`${ch.name}: образ из проекта не открылся, ищу в архиве`, "err");
+      }
+    }
+    const terms = Cast.queries(ch);
+    const LOC = V.Src.byId.loc;
+    for (const q of terms) {
+      if (signal && signal.aborted) throw new Error("Отменено");
+      let res;
+      try {
+        res = await LOC.search({ q: q + " photo", from, to, page: 1 });
+        if (!res.items.length) res = await LOC.search({ q, from, to, page: 1 });
+      } catch (e) {
+        continue;
+      }
+      const items = res.items.filter((it) => !used.has(it.key)).slice(0, 4);
+      for (const it of items) {
+        if (signal && signal.aborted) throw new Error("Отменено");
+        try {
+          const doc = await LOC.open(it);
+          const page = doc.pages[0];
+          const pic = await bestPicture(page, [q]);
+          if (!pic || (!pic.near && items.indexOf(it) < items.length - 1))
+            continue;
+          used.add(it.key);
+          const pad = Math.min(pic.w, pic.h) * 0.02;
+          const { canvas } = await V.Src.cropRegion(
+            page,
+            {
+              x: pic.x - pad,
+              y: pic.y - pad,
+              w: pic.w + pad * 2,
+              h: pic.h + pad * 2,
+            },
+            1100,
+          );
+          const { canvas: cut, silhouette } = await Cast.cutFigure(canvas, {
+            seed: r.int(1, 1e9),
+          });
+          const id = await V.Lib.add(
+            cut,
+            {
+              ...meta0,
+              title: doc.title,
+              date: doc.date,
+              source: doc.source,
+              link: doc.link,
+              license: doc.license,
+              silhouette,
+              query: q,
+            },
+            "cut",
+          );
+          // актёр — главный герой кадра: генератор ставит его на первое место
+          const sc = V.Lib.get(id);
+          if (sc) sc._pic = 2;
+          log(
+            `${ch.name}: «${q}» — ${doc.title}${doc.date ? ", " + doc.date : ""}${silhouette ? " (силуэт)" : " (камея)"}`,
+            "ok",
+          );
+          return { id, doc };
+        } catch (e) {
+          /* следующая полоса */
+        }
+      }
+    }
+    log(`${ch.name}: подходящей фотографии не нашлось`, "err");
+    return null;
+  };
+
+  /** Кастинг всех персонажей (по одному запросу за раз — архив не любит толпу) */
+  Cast.all = async (cast, opts = {}) => {
+    const out = {};
+    for (const ch of cast.slice(0, 8)) {
+      const got = await Cast.character(ch, opts);
+      if (got)
+        out[ch.id || ch.name] = typeof got === "string" ? { id: got } : got;
+    }
+    return out;
   };
 })(window.V);
 
@@ -10000,6 +10469,297 @@ Plan the film: a short Russian title and exactly ${count} scenes.`;
       throw new Error("В плане нет сцен");
     return plan;
   };
+
+  /** Проект Les.Story → подписи для диктора и поисковые слова (бит за битом, порядок и число сцен не меняются) */
+  AI.adaptLes = async (plan, { signal } = {}) => {
+    const Anthropic = await AI.sdk();
+    const client = new Anthropic({ apiKey: AI.key(), dangerouslyAllowBrowser: true, maxRetries: 2 });
+    const n = plan.scenes.length;
+    const schema = {
+      type: "object",
+      properties: {
+        scenes: { type: "array", items: { type: "object", properties: { caption: { type: "string" }, keywords_en: { type: "array", items: { type: "string" } } }, required: ["caption", "keywords_en"], additionalProperties: false } },
+        cast: { type: "array", items: { type: "object", properties: { id: { type: "string" }, query_en: { type: "array", items: { type: "string" } } }, required: ["id", "query_en"], additionalProperties: false } },
+      },
+      required: ["scenes", "cast"],
+      additionalProperties: false,
+    };
+    const user = `Film: «${plan.title}». ${plan.logline || ""}
+Beats (one scene each, keep the order, exactly ${n}):
+${plan.scenes.map((s, i) => `${i + 1}. [tension ${s.ten}/10${s.place ? ", place: " + s.place : ""}] ${s.full}`).join("\n")}
+
+Characters:
+${plan.cast.map((c) => `- id ${c.id}: ${c.name}${c.role ? ", " + c.role : ""}${c.look ? ", looks: " + c.look : ""}`).join("\n") || "(none)"}
+
+For every beat write a Russian narrator caption (one idea, at most 18 words, start with a 1–3 word dateline and a period when it helps) and 2–3 concrete English nouns that old newspapers printed, to find matching scans. For every character give 1–3 English search words an old newspaper would print in a photo caption for such a person (e.g. "schoolgirl", "electrician", "landlady", "policeman").`;
+    const resp = await client.messages.create(
+      { model: AI.model(), max_tokens: 8000, system: SYSTEM, messages: [{ role: "user", content: user }], output_config: { effort: "low", format: { type: "json_schema", schema } } },
+      { signal },
+    );
+    if (resp.stop_reason === "refusal") throw new Error("Claude отказался");
+    const out = JSON.parse(resp.content.filter((b) => b.type === "text").map((b) => b.text).join(""));
+    const scenes = plan.scenes.map((s, i) => {
+      const a = out.scenes[i];
+      return a ? { ...s, caption: a.caption || s.caption, keywords_en: a.keywords_en && a.keywords_en.length ? a.keywords_en : s.keywords_en } : s;
+    });
+    const cast = plan.cast.map((c) => {
+      const a = (out.cast || []).find((x) => x.id === c.id);
+      return a && a.query_en && a.query_en.length ? { ...c, query_en: a.query_en } : c;
+    });
+    return { ...plan, scenes, cast };
+  };
+})(window.V);
+
+</script>
+<script>
+/* Les.Story — этап проработки истории.
+   Les.Story (сценарный мастер: структура, биты с напряжением, персонажи, места, раскадровка) — там история
+   продумывается; «Вырезка» — там она собирается из газет. Мост в обе стороны:
+   - Les.toPlan: проект Les.Story (*.les-story.json) → план фильма: сцены из битов, кастинг персонажей, места;
+   - Les.fromPlan: план или готовая история «Вырезки» → проект Les.Story, чтобы доработать структуру и вернуть обратно. */
+(function (V) {
+  "use strict";
+  const U = V.U;
+  const Les = (V.Les = {});
+  Les.URL = "https://claude.ai/artifact/8vwaKU9N1PNivc9xrN3R5z";
+
+  const str = (v) =>
+    typeof v === "string" ? v.trim() : v == null ? "" : String(v);
+  /** Это проект Les.Story? */
+  Les.is = (j) =>
+    !!(
+      j &&
+      typeof j === "object" &&
+      j.beats &&
+      typeof j.beats === "object" &&
+      Array.isArray(j.chars || []) &&
+      !j.format
+    );
+
+  /** Главный образ персонажа (картинка из Les.Story: фото, Comfy Cloud) */
+  function mainImage(c) {
+    const looks = Array.isArray(c.looks) ? c.looks : [];
+    const l =
+      looks.find((x) => x.id === c.main && x.img) ||
+      looks.find((x) => x.img && (x.kind === "photo" || x.kind === "comfy"));
+    const img = l && str(l.img);
+    return /^(data:image\/|https:)/.test(img) ? img : "";
+  }
+
+  /** Настроение сцены из напряжения бита (0–10) и знака заряда (+/−) */
+  Les.mood = (ten, ch) => {
+    if (ten >= 9) return ch === "+" ? "chaos" : "tense";
+    if (ten >= 6) return ch === "+" ? "tense" : "mystery";
+    if (ten <= 3) return ch === "+" ? "joy" : "calm";
+    return ch === "+" ? "joy" : "sad";
+  };
+  const STYLE = {
+    calm: "grid",
+    joy: "dada",
+    tense: "constr",
+    chaos: "dada",
+    mystery: "surreal",
+    sad: "surreal",
+  };
+  const TRANS = {
+    calm: "fade",
+    joy: "slide",
+    tense: "tear",
+    chaos: "shutter",
+    mystery: "iris",
+    sad: "fade",
+  };
+
+  /** Подпись для диктора из текста бита: одна мысль, до ~18 слов, датлайн — место сцены */
+  Les.caption = (text, place) => {
+    const sents = str(text)
+      .replace(/\s+/g, " ")
+      .match(/[^.!?…]+[.!?…»"]*/g) || [str(text)];
+    let cap = sents[0].trim();
+    // если первое предложение короткое, добавляем второе
+    if (
+      cap.split(" ").length < 9 &&
+      sents[1] &&
+      (cap + " " + sents[1]).split(" ").length <= 20
+    )
+      cap += " " + sents[1].trim();
+    const words = cap.split(" ");
+    if (words.length > 20)
+      cap =
+        words
+          .slice(0, 18)
+          .join(" ")
+          .replace(/[,;:—–-]+$/, "") + "…";
+    const pl = str(place).split(/[,.(]/)[0].trim();
+    if (
+      pl &&
+      pl.split(" ").length <= 3 &&
+      !cap.toLowerCase().startsWith(pl.toLowerCase())
+    )
+      cap = U.cap(pl) + ". " + cap;
+    return cap;
+  };
+
+  /**
+   * Проект Les.Story → план фильма.
+   * Возвращает {title, logline, scenes:[{caption, full, keywords_en, keywords_ru, mood, style, transition, cast:[id], place}], cast:[…], places:[…]}
+   */
+  Les.toPlan = (P, { count } = {}) => {
+    const method = P.beats[P.method]
+      ? P.method
+      : Object.keys(P.beats).find((k) => (P.beats[k] || []).length) || "";
+    let beats = (P.beats[method] || []).filter((b) => str(b && b.text));
+    if (!beats.length)
+      throw new Error("В проекте Les.Story нет битов с текстом");
+    if (count && beats.length > count) {
+      // оставляем начало, конец и самые напряжённые биты, сохраняя порядок
+      const keep = new Set([0, beats.length - 1]);
+      beats
+        .map((b, i) => [i, +b.ten || 5])
+        .sort((a, b) => b[1] - a[1])
+        .forEach(([i]) => keep.size < count && keep.add(i));
+      beats = beats.filter((_, i) => keep.has(i));
+    }
+    const places = (P.places || []).map((p) => ({
+      id: str(p.id),
+      name: str(p.name),
+      desc: str(p.desc),
+      words: str(p.words),
+    }));
+    const cast = (P.chars || []).map((c) => ({
+      id: str(c.id) || "c_" + U.uid(),
+      name: str(c.name) || "Без имени",
+      role: str(c.role),
+      arch: str(c.arch),
+      look: str(c.look),
+      proto: str(c.proto),
+      want: str(c.want),
+      img: mainImage(c),
+    }));
+    const placeOf = (id) => places.find((p) => p.id === id);
+    const scenes = beats.map((b, i) => {
+      const ten = Number.isFinite(+b.ten) ? +b.ten : 5,
+        ch = b.ch === "-" ? "-" : "+";
+      const mood = Les.mood(ten, ch);
+      const pl = placeOf(str(b.place));
+      // персонажи сцены: фигуры в кадрах раскадровки + упомянутые в тексте
+      const figIds = new Set();
+      (b.shots || []).forEach((s) =>
+        (s.figs || []).forEach((f) => f.c && figIds.add(f.c)),
+      );
+      const named = V.Cast.inText(cast, b.text).map((c) => c.id);
+      const sceneCast = [...new Set([...figIds, ...named])]
+        .filter((id) => cast.some((c) => c.id === id))
+        .slice(0, 2);
+      const src = [b.text, pl && pl.desc, pl && pl.words, b.scene]
+        .filter(Boolean)
+        .join(" ");
+      const kw = V.Story.toEnglish(src);
+      return {
+        caption: Les.caption(b.text, pl && pl.name),
+        full: str(b.text),
+        keywords_en: kw.length ? kw.slice(0, 3) : [],
+        keywords_ru: (pl ? [pl.name] : []).filter(Boolean),
+        mood,
+        style: STYLE[mood],
+        phrase: "",
+        transition: TRANS[mood],
+        cast: sceneCast,
+        place: pl ? pl.name : "",
+        ten,
+        idx: i,
+      };
+    });
+    // сцене без ключевых слов даём слова соседей или жанра
+    scenes.forEach((s, i) => {
+      if (!s.keywords_en.length)
+        s.keywords_en =
+          (scenes[i - 1] || scenes[i + 1] || {}).keywords_en || [];
+    });
+    return {
+      title: str(P.title) || "История из Les.Story",
+      logline: str(P.logline),
+      method,
+      scenes,
+      cast: cast.filter((c) => scenes.some((s) => s.cast.includes(c.id))),
+      places,
+    };
+  };
+
+  /** План или история «Вырезки» → проект Les.Story (импортируется там через «Импорт проекта JSON») */
+  Les.fromPlan = (src) => {
+    const scenes = src.scenes || [];
+    const cast = src.cast || [];
+    const P = {
+      id: "vz_" + U.uid(),
+      title: str(src.title) || "История из «Вырезки»",
+      logline: str(src.logline),
+      idea: "",
+      question: "",
+      clock: "",
+      reality: scenes.map((s) => str(s.full || s.caption)).join("\n"),
+      updated: Date.now(),
+      opts: {
+        format: "Короткий метр, 1–3 минуты",
+        genre: "Хроника, коллаж",
+        tone: "Газетный, ироничный",
+        lang: "ru",
+      },
+      method: "circle",
+      chars: cast.map((c) => ({
+        id: c.id,
+        name: c.name,
+        role: c.role || "",
+        arch: c.arch || "Союзник",
+        look: c.look || "",
+        proto: c.proto || "",
+        k: "fact",
+        looks: [],
+      })),
+      places: [],
+      beats: {
+        circle: scenes.map((s, i) => {
+          const n = scenes.length;
+          const ten = Number.isFinite(s.ten)
+            ? s.ten
+            : Math.round(
+                n > 1
+                  ? 3 +
+                      7 *
+                        Math.sin((Math.PI * i) / (n - 1)) *
+                        (i < n - 1 ? 1 : 0.4)
+                  : 5,
+              );
+          return {
+            text: str(s.full || s.caption),
+            ten,
+            ch: /joy|calm/.test(s.mood || "") ? "+" : "-",
+            scene: "",
+            place: "",
+            shots: [],
+          };
+        }),
+      },
+    };
+    return P;
+  };
+
+  /** Сохранить файл проекта Les.Story */
+  Les.download = (src) => {
+    const P = Les.fromPlan(src);
+    const blob = new Blob([JSON.stringify(P, null, 1)], {
+      type: "application/json",
+    });
+    const name =
+      (P.title || "story").replace(/[^\p{L}\p{N}]+/gu, "-").slice(0, 60) +
+      ".les-story.json";
+    U.download
+      ? U.download(blob, name)
+      : Object.assign(document.createElement("a"), {
+          href: URL.createObjectURL(blob),
+          download: name,
+        }).click();
+  };
 })(window.V);
 
 </script>
@@ -10803,7 +11563,12 @@ Plan the film: a short Russian title and exactly ${count} scenes.`;
       ...V.Lib.list("word").filter((s) => s.meta.text && phraseWords.includes(String(s.meta.text).toLowerCase())).map((s) => s.id),
     ];
     let scene;
-    if (look.id && look.id !== "auto" && V.Gen.FLAVORS[look.id]) {
+    const heads = lib.filter((s) => s.meta && s.meta.headline).map((s) => s.id);
+    if ((look.id === "chronicle" || look.id === "newsreel") && heads.length) {
+      const pics = lib.filter((s) => !(s.meta && s.meta.headline) && s.kind !== "word").map((s) => s.id);
+      const actors = pics.filter((id) => (V.Lib.get(id).meta || {}).character);
+      scene = V.Gen.chronicle({ headlines: heads.slice(0, 2), pool: actors.length ? actors : pics.filter((id) => (V.Lib.get(id).meta || {}).silhouette), layout: i % 2 ? "right" : "left", seed: r.int(1, 1e9), aspect });
+    } else if (look.id && look.id !== "auto" && V.Gen.FLAVORS[look.id]) {
       scene = V.Gen.frame({ look: look.id, layout: St.layoutFor(sc, i, n), pool: ids, words, phrase: sc.phrase || "", seed: r.int(1, 1e9), aspect, palette: look.palette, capZone: look.cap === "intertitle" ? 0.06 : 0.22 });
     } else {
       const style = V.Gen.STYLES[sc.style] ? (sc.style === "ransom" && !sc.phrase ? "dada" : sc.style) : "dada";
@@ -12297,7 +13062,7 @@ Plan the film: a short Russian title and exactly ${count} scenes.`;
         continue;
       }
       const key = Object.keys(DICT)
-        .filter((k) => raw.startsWith(k))
+        .filter((k) => raw.startsWith(k) && (k.length > 4 || raw.length <= k.length + 3))
         .sort((a, b) => b.length - a.length)[0];
       if (key) out.push(DICT[key]);
     }
@@ -12538,6 +13303,15 @@ Plan the film: a short Russian title and exactly ${count} scenes.`;
     const ids = await V.Cutter.autoCutPage(doc, page, n, {
       seed: r.int(1, 1e9),
     });
+    // настоящий заголовок полосы — по ключевым словам сцены, иначе самый крупный
+    if (page.wordsFn) {
+      try {
+        const hid = await St.cutHeadline(doc, page, kw, r);
+        if (hid) ids.unshift(hid);
+      } catch (e) {
+        /* без заголовка — тоже сцена */
+      }
+    }
     // слова лозунга — из этой же страницы, если есть распознанный текст
     if (sc.style === "ransom" && sc.phrase && page.wordsFn) {
       try {
@@ -12586,6 +13360,20 @@ Plan the film: a short Russian title and exactly ${count} scenes.`;
     }
     return { ids, doc };
   }
+  /** Вырезать заголовок полосы: блок с ключевым словом сцены или самый крупный читаемый */
+  St.cutHeadline = async (doc, page, kws = [], r = U.rng(Date.now())) => {
+    const hs = await V.Src.headlines(page, { limit: 25, minRatio: 1.6 });
+    if (!hs.length) return null;
+    const ok = (h) => h.text.replace(/[^\p{L}]/gu, "").length >= 8 && h.text.split(" ").length >= 3 && h.w / h.h > 1.6 && h.y > (page.height || 1e9) * 0.08;
+    const low = kws.map((k) => String(k).toLowerCase()).filter((k) => k.length > 2);
+    const byKw = hs.filter(ok).find((h) => low.some((k) => h.text.toLowerCase().includes(k.slice(0, Math.max(4, k.length - 2)))));
+    // без совпадения по теме заголовок не берём: случайный (реклама, объявление, шапка) только путает
+    const b = byKw;
+    if (!b) return null;
+    const { canvas } = await V.Src.cutBlock(page, b, { pad: 0.22, maxSide: 1400 });
+    const c = V.Cut.make(canvas, V.Cut.rect(0, 0, canvas.width, canvas.height), { edge: "clean", border: Math.max(4, canvas.height * 0.03), seed: r.int(1, 1e9) });
+    return V.Lib.add(c, { title: doc.title, date: doc.date, source: doc.source, link: doc.link, license: doc.license, text: b.text, headline: true, byKeyword: !!byKw }, "cut");
+  };
   function fillCaption(sc, doc, all, r) {
     const kws = [...(sc.keywords_en || []), ...(sc.keywords_ru || [])];
     const fr = U.fragments(doc.text || "", { keywords: kws });
@@ -12644,7 +13432,20 @@ Plan the film: a short Russian title and exactly ${count} scenes.`;
     try {
       await P.fontsReady;
       let plan;
-      if (o.useAI) {
+      if (o.les) {
+        plan = V.Les.toPlan(o.les, { count: o.count });
+        log(`Проект Les.Story «${plan.title}»: ${plan.scenes.length} сцен по битам, персонажей в кадре — ${plan.cast.length}`, "ok");
+        if (o.useAI) {
+          log("Claude сжимает биты в подписи для диктора…");
+          try {
+            plan = await V.AI.adaptLes(plan, { signal: ctl.signal });
+            log("Подписи и поисковые слова готовы", "ok");
+          } catch (e) {
+            if (ctl.signal.aborted) throw new Error("Отменено");
+            log("Claude недоступен (" + e.message + ") — беру подписи из битов как есть", "err");
+          }
+        }
+      } else if (o.useAI) {
         log("Ищу в архивах материал для Claude…");
         const snippets = [];
         const en = St.toEnglish(o.theme);
@@ -12695,7 +13496,17 @@ Plan the film: a short Russian title and exactly ${count} scenes.`;
       story.capStyle = o.capStyle;
       story.look = o.look;
       St.open(story);
-      const scenes = plan.scenes.slice(0, o.count);
+      const scenes = plan.scenes.slice(0, o.les ? plan.scenes.length : o.count);
+      const castIds = {};
+      if (o.cast !== false && plan.cast && plan.cast.length) {
+        log(`Кастинг: ищу в газетах «актёров» для ${plan.cast.length} персонажей…`);
+        const got = await V.Cast.all(plan.cast, { from: o.from, to: o.to, used: cx.used, log, signal: ctl.signal });
+        for (const [k, v] of Object.entries(got)) {
+          castIds[k] = v.id;
+          if (v.doc) addCredit(v.doc);
+        }
+        story.cast = plan.cast.map((c) => ({ id: c.id, name: c.name, scrap: castIds[c.id] || null }));
+      }
       // сцены собираются параллельно (по три), но каждая со своим источником
       const lim = U.limiter(3);
       const withTimeout = (pr, ms) =>
@@ -12725,6 +13536,8 @@ Plan the film: a short Russian title and exactly ${count} scenes.`;
       const look = St.LOOKS[o.look] || St.LOOKS.auto;
       scenes.forEach((sc, i) => {
         const got = gathered[i];
+        const actors = (sc.cast || []).map((id) => castIds[id]).filter(Boolean);
+        if (actors.length) got.ids = [...actors, ...got.ids.filter((id) => !actors.includes(id))].slice(0, 7);
         story.scenes.push(St.buildScene(sc, got.ids, i, { look, aspect: o.aspect, seed: r.int(1, 1e9), caption: fillCaption(sc, got.doc, gathered, r) }));
       });
       log("Готово! Нажмите «Смотреть».", "ok");
@@ -12939,9 +13752,46 @@ Plan the film: a short Russian title and exactly ${count} scenes.`;
         capStyle: $("#sCap").value, look: $("#sLook").value,
         aspect: $("#sAspect").value,
         useAI: $("#sAI").checked,
+        les: St.les || null,
+        cast: $("#sCast").checked,
       });
     });
     $("#sStop").addEventListener("click", () => St.abort && St.abort.abort());
+    // этап проработки в Les.Story
+    const lesShow = () => {
+      const P = St.les;
+      $("#lesStage").classList.toggle("on", !!P);
+      $("#lesDrop").hidden = !P;
+      $("#sTheme").disabled = !!P;
+      if (!P) {
+        $("#lesInfo").textContent = "Продумайте структуру, персонажей и места в Les.Story, сохраните проект (Файл → JSON) и загрузите сюда: сцены соберутся по битам, а у каждого персонажа будет свой «актёр» из старых газет.";
+        return;
+      }
+      const plan = V.Les.toPlan(P);
+      $("#lesInfo").textContent = `«${plan.title}» — сцен: ${plan.scenes.length}, персонажей в кадре: ${plan.cast.length}${plan.cast.length ? " (" + plan.cast.map((c) => c.name).join(", ") + ")" : ""}. Нажмите «Сочинить и собрать».`;
+      $("#sCount").value = plan.scenes.length;
+    };
+    $("#lesFile").addEventListener("change", async (e) => {
+      const f = e.target.files[0];
+      e.target.value = "";
+      if (!f) return;
+      try {
+        const P = JSON.parse(await f.text());
+        if (!V.Les.is(P)) throw new Error("Это не проект Les.Story");
+        V.Les.toPlan(P);
+        St.les = P;
+        lesShow();
+        U.toast("Проект Les.Story загружен", "ok");
+      } catch (er) {
+        U.toast(er.message, "err");
+      }
+    });
+    $("#lesDrop").addEventListener("click", () => { St.les = null; lesShow(); });
+    $("#lesSend").addEventListener("click", () => {
+      const st = St.story;
+      if (!st || !st.scenes.length) return U.toast("Сначала соберите историю — её можно будет доработать в Les.Story");
+      V.Les.download({ title: st.title, scenes: st.scenes.map((sc) => ({ caption: sc.caption, full: sc.full || sc.caption })), cast: st.cast || [] });
+    });
     $("#sCap").addEventListener("change", (e) => {
       St.story.capStyle = e.target.value;
       St.changed();
@@ -13120,6 +13970,7 @@ Plan the film: a short Russian title and exactly ${count} scenes.`;
           { class: "muted" },
           "Без ключа истории сочиняются по встроенным сюжетам. С ключом Claude API сценарий пишет Claude: он читает найденные в архивах обрывки и придумывает связный сюжет. Ключ хранится только в этом браузере и отправляется только на api.anthropic.com. Ключ можно получить на console.anthropic.com.",
         ),
+        h("p", { class: "muted small" }, "Нет Claude? ", h("a", { href: U.CLAUDE_REF, target: "_blank", rel: "noopener" }, "Зарегистрируйтесь по приглашению ↗"), " — с аккаунтом claude.ai работает и Les.Story, сценарный мастер для проработки историй."),
         h("label", { class: "field" }, h("span", {}, "Ключ Claude API"), key),
         h("label", { class: "field" }, h("span", {}, "Модель"), model),
         h("h2", {}, "Озвучка — ElevenLabs"),

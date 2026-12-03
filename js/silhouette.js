@@ -4,24 +4,46 @@
   const U = V.U;
   const Sil = (V.Sil = { available: null });
 
-  /** Есть ли локальный сервер с моделью (tools/server.mjs) */
+  /* Два способа выделить объект:
+     1) локальный сервер (tools/server.mjs) — быстро, работает и без интернета;
+     2) модель прямо в браузере (IMG.LY background-removal, ISNet): грузится из CDN один раз (~40 МБ) и кэшируется. */
+  const LIB_URL = "https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm";
+  Sil.mode = null; // "server" | "browser"
   Sil.check = async () => {
     if (Sil.available != null) return Sil.available;
-    if (location.protocol === "file:") return (Sil.available = false);
-    try {
-      const r = await fetch("/api/silhouette", { cache: "no-store" });
-      Sil.available = r.ok;
-    } catch (e) {
-      Sil.available = false;
+    if (location.protocol !== "file:") {
+      try {
+        const r = await fetch("/api/silhouette", { cache: "no-store" });
+        if (r.ok) { Sil.mode = "server"; return (Sil.available = true); }
+      } catch (e) {
+        /* сервера нет — попробуем браузерную модель */
+      }
     }
-    return Sil.available;
+    if (U.ls.get("silBrowser", "1") === "1" && navigator.onLine !== false) {
+      try {
+        await Promise.race([Sil.lib(), new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 20000))]);
+        Sil.mode = "browser";
+        return (Sil.available = true);
+      } catch (e) {
+        Sil._lib = null;
+      }
+    }
+    Sil.mode = null;
+    return (Sil.available = false);
   };
+  Sil.lib = () => (Sil._lib = Sil._lib || import(LIB_URL));
   Sil.HOWTO =
-    "Силуэты вырезает модель на локальном сервере. В папке «tools» выполните: npm install, затем npm start — и откройте http://localhost:8642";
+    "Силуэты вырезает модель ISNet. Нужен интернет (модель загрузится в браузер один раз) или локальный сервер: в папке «tools» выполните npm install, затем npm start и откройте http://localhost:8642";
 
   /** Маска модели: холст того же размера с альфа-каналом */
   Sil.mask = async (canvas) => {
     const blob = await U.toBlob(canvas, "image/png");
+    if (Sil.mode === "browser") {
+      const lib = await Sil.lib();
+      const fn = lib.removeBackground || (lib.default && lib.default.removeBackground) || lib.default;
+      const out = await fn(blob, { model: "isnet_quint8", output: { format: "image/png" } });
+      return U.blobToCanvas(out);
+    }
     const r = await fetch("/api/silhouette", {
       method: "POST",
       headers: { "content-type": "image/png" },

@@ -173,4 +173,43 @@ Plan the film: a short Russian title and exactly ${count} scenes.`;
       throw new Error("В плане нет сцен");
     return plan;
   };
+
+  /** Проект Les.Story → подписи для диктора и поисковые слова (бит за битом, порядок и число сцен не меняются) */
+  AI.adaptLes = async (plan, { signal } = {}) => {
+    const Anthropic = await AI.sdk();
+    const client = new Anthropic({ apiKey: AI.key(), dangerouslyAllowBrowser: true, maxRetries: 2 });
+    const n = plan.scenes.length;
+    const schema = {
+      type: "object",
+      properties: {
+        scenes: { type: "array", items: { type: "object", properties: { caption: { type: "string" }, keywords_en: { type: "array", items: { type: "string" } } }, required: ["caption", "keywords_en"], additionalProperties: false } },
+        cast: { type: "array", items: { type: "object", properties: { id: { type: "string" }, query_en: { type: "array", items: { type: "string" } } }, required: ["id", "query_en"], additionalProperties: false } },
+      },
+      required: ["scenes", "cast"],
+      additionalProperties: false,
+    };
+    const user = `Film: «${plan.title}». ${plan.logline || ""}
+Beats (one scene each, keep the order, exactly ${n}):
+${plan.scenes.map((s, i) => `${i + 1}. [tension ${s.ten}/10${s.place ? ", place: " + s.place : ""}] ${s.full}`).join("\n")}
+
+Characters:
+${plan.cast.map((c) => `- id ${c.id}: ${c.name}${c.role ? ", " + c.role : ""}${c.look ? ", looks: " + c.look : ""}`).join("\n") || "(none)"}
+
+For every beat write a Russian narrator caption (one idea, at most 18 words, start with a 1–3 word dateline and a period when it helps) and 2–3 concrete English nouns that old newspapers printed, to find matching scans. For every character give 1–3 English search words an old newspaper would print in a photo caption for such a person (e.g. "schoolgirl", "electrician", "landlady", "policeman").`;
+    const resp = await client.messages.create(
+      { model: AI.model(), max_tokens: 8000, system: SYSTEM, messages: [{ role: "user", content: user }], output_config: { effort: "low", format: { type: "json_schema", schema } } },
+      { signal },
+    );
+    if (resp.stop_reason === "refusal") throw new Error("Claude отказался");
+    const out = JSON.parse(resp.content.filter((b) => b.type === "text").map((b) => b.text).join(""));
+    const scenes = plan.scenes.map((s, i) => {
+      const a = out.scenes[i];
+      return a ? { ...s, caption: a.caption || s.caption, keywords_en: a.keywords_en && a.keywords_en.length ? a.keywords_en : s.keywords_en } : s;
+    });
+    const cast = plan.cast.map((c) => {
+      const a = (out.cast || []).find((x) => x.id === c.id);
+      return a && a.query_en && a.query_en.length ? { ...c, query_en: a.query_en } : c;
+    });
+    return { ...plan, scenes, cast };
+  };
 })(window.V);

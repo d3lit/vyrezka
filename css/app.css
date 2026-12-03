@@ -1368,3 +1368,10 @@ input[type="color"] {
 .scene-card .ctl.voice { border-top: 1px dashed var(--line); padding-top: 5px; }
 .scene-card .ctl.voice span { flex: 1; }
 .scene-card .ctl.voice span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+/* этап проработки в Les.Story */
+.les-stage { border: 1px solid var(--line, #d8d0bf); border-radius: 8px; padding: 10px; margin: 0 0 12px; background: rgba(215, 38, 30, 0.04); display: grid; gap: 8px; }
+.les-stage .les-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.les-stage p { margin: 0; line-height: 1.35; }
+.les-stage.on { background: rgba(215, 38, 30, 0.1); border-color: #d7261e; }
+.small { font-size: 12px; }

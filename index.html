@@ -192,6 +192,16 @@
   <section class="tab" id="tab-story" role="tabpanel">
     <aside class="panel story-left">
       <h2>Сочинить историю</h2>
+      <div class="les-stage" id="lesStage">
+        <div class="les-head"><b>Проработка в Les.Story</b> <span><a href="https://claude.ai/artifact/8vwaKU9N1PNivc9xrN3R5z" target="_blank" rel="noopener" class="muted">открыть ↗</a> · <a href="https://claude.ai/referral/lO-RI6Xuuw?s=claude_ai" target="_blank" rel="noopener" class="muted" title="Les.Story работает внутри claude.ai">нет Claude?</a></span></div>
+        <p class="muted small" id="lesInfo">Продумайте структуру, персонажей и места в Les.Story, сохраните проект (Файл → JSON) и загрузите сюда: сцены соберутся по битам, а у каждого персонажа будет свой «актёр» из старых газет.</p>
+        <div class="row">
+          <label class="btn sm grow">Загрузить проект Les.Story<input type="file" id="lesFile" accept=".json,application/json" hidden></label>
+          <button class="btn sm" id="lesDrop" hidden title="Сочинять без проекта Les.Story">✕</button>
+        </div>
+        <label class="check"><input type="checkbox" id="sCast" checked> <span>Кастинг персонажей из газет</span></label>
+        <button class="btn sm" id="lesSend" title="Скачать текущую историю как проект Les.Story, чтобы доработать структуру">Отправить историю в Les.Story</button>
+      </div>
       <label class="field"><span>О чём</span><input id="sTheme" placeholder="дирижабль, Париж, пропавший изобретатель"></label>
       <div class="row2">
         <label class="field"><span>Жанр</span><select id="sGenre"></select></label>
@@ -262,9 +272,11 @@
 <script src="js/library-ui.js"></script>
 <script src="js/archive.js"></script>
 <script src="js/silhouette.js"></script>
+<script src="js/cast.js"></script>
 <script src="js/cutter.js"></script>
 <script src="js/desk.js"></script>
 <script src="js/ai.js"></script>
+<script src="js/lesstory.js"></script>
 <script src="js/design.js"></script>
 <script src="js/beats.js"></script>
 <script src="js/voice.js"></script>

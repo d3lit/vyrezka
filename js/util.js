@@ -282,6 +282,8 @@ window.V = window.V || {};
       .sort((a, b) => b.s - a.s)
       .map((x) => x.f);
   };
+  /** Приглашение в Claude для тех, у кого его ещё нет (реферальная ссылка автора проекта) */
+  U.CLAUDE_REF = "https://claude.ai/referral/lO-RI6Xuuw?s=claude_ai";
   U.cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
   U.titleCase = (s) =>
     String(s || "")

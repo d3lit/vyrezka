@@ -175,6 +175,94 @@
     );
   };
 
+  /**
+   * Иллюстрации и фотографии на полосе: участки, где нет распознанного текста, но много краски.
+   * Возвращает прямоугольники в координатах полосы {x, y, w, h, score, aspect}, от лучших к худшим.
+   * Без распознанного текста (журналы) возвращает [] — там работает обычная автонарезка.
+   */
+  Src.pictures = async (page, { max = 6 } = {}) => {
+    if (page._pics) return page._pics.slice(0, max);
+    const words = (await Src.words(page).catch(() => [])).filter((w) => w.w > 0 && w.h > 0);
+    if (words.length < 40) return [];
+    const { img, scale } = await Src.pageImage(page, 900);
+    const IW = img.naturalWidth || img.width, IH = img.naturalHeight || img.height;
+    const g = Math.max(6, Math.round(Math.max(IW, IH) / 110)); // клетка сетки, px картинки
+    const GW = Math.ceil(IW / g), GH = Math.ceil(IH / g), N = GW * GH;
+    const c = U.canvas(IW, IH), x = c.getContext("2d", { willReadFrequently: true });
+    x.drawImage(img, 0, 0, IW, IH);
+    let d;
+    try { d = x.getImageData(0, 0, IW, IH).data; } catch (e) { return []; }
+    // клетки с текстом: рамка каждого слова с запасом в пол-высоты строки
+    const text = new Uint8Array(N);
+    for (const w of words) {
+      const p = w.h * 0.45;
+      const x0 = Math.floor(((w.x - p) * scale) / g), x1 = Math.floor(((w.x + w.w + p) * scale) / g);
+      const y0 = Math.floor(((w.y - p * 0.6) * scale) / g), y1 = Math.floor(((w.y + w.h + p * 0.6) * scale) / g);
+      for (let yy = Math.max(0, y0); yy <= Math.min(GH - 1, y1); yy++)
+        for (let xx = Math.max(0, x0); xx <= Math.min(GW - 1, x1); xx++) text[yy * GW + xx] = 1;
+    }
+    // тон бумаги — светлый процентиль; «краска» — пиксели заметно темнее бумаги
+    const hist = new Uint32Array(256);
+    for (let i = 0; i < d.length; i += 16) hist[(d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) | 0]++;
+    let acc = 0, tot = 0, paper = 220;
+    for (let v = 0; v < 256; v++) tot += hist[v];
+    for (let v = 255; v >= 0; v--) { acc += hist[v]; if (acc > tot * 0.3) { paper = v; break; } }
+    const inkT = paper * 0.72;
+    const pic = new Uint8Array(N);
+    for (let gy = 0; gy < GH; gy++)
+      for (let gx = 0; gx < GW; gx++) {
+        if (text[gy * GW + gx]) continue;
+        let ink = 0, n = 0, sum = 0, sum2 = 0;
+        for (let yy = gy * g; yy < Math.min(IH, gy * g + g); yy += 2)
+          for (let xx = gx * g; xx < Math.min(IW, gx * g + g); xx += 2) {
+            const o = (yy * IW + xx) * 4, v = d[o] * 0.3 + d[o + 1] * 0.59 + d[o + 2] * 0.11;
+            n++; sum += v; sum2 += v * v; if (v < inkT) ink++;
+          }
+        const mean = sum / n, sd = Math.sqrt(Math.max(0, sum2 / n - mean * mean));
+        // фото — серое поле или растр, рисунок — много штрихов
+        if (ink / n > 0.22 || (mean < paper * 0.82 && sd > 10)) pic[gy * GW + gx] = 1;
+      }
+    // склеиваем соседние клетки (зазор в одну клетку) и собираем связные области
+    const lab = new Int32Array(N), comps = [];
+    const stack = [];
+    for (let i = 0; i < N; i++) {
+      if (!pic[i] || lab[i]) continue;
+      const cp = { x0: 1e9, y0: 1e9, x1: -1, y1: -1, n: 0 };
+      lab[i] = comps.length + 1;
+      stack.push(i);
+      while (stack.length) {
+        const p = stack.pop(), px = p % GW, py = (p / GW) | 0;
+        cp.n++;
+        if (px < cp.x0) cp.x0 = px; if (px > cp.x1) cp.x1 = px;
+        if (py < cp.y0) cp.y0 = py; if (py > cp.y1) cp.y1 = py;
+        // соседи вплотную: белый промежуток даже в одну клетку разделяет снимки на фотополосе
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const qx = px + dx, qy = py + dy;
+            if (qx < 0 || qy < 0 || qx >= GW || qy >= GH) continue;
+            const q = qy * GW + qx;
+            if (pic[q] && !lab[q]) { lab[q] = lab[i]; stack.push(q); }
+          }
+      }
+      comps.push(cp);
+    }
+    const out = [];
+    for (const cp of comps) {
+      const cw = cp.x1 - cp.x0 + 1, ch = cp.y1 - cp.y0 + 1;
+      const fill = cp.n / (cw * ch), areaF = (cw * ch) / N;
+      if (areaF < 0.012 || cw < GW * 0.07 || ch < GH * 0.05 || fill < 0.4) continue;
+      const aspect = cw / ch;
+      if (aspect > 4 || aspect < 0.2) continue; // линейки и колонтитулы
+      if (cp.y0 < GH * 0.1 && aspect > 1.5) continue; // шапка газеты
+      // крупные, плотные и «портретные» области лучше
+      const score = Math.sqrt(areaF) * fill * (aspect < 1.4 ? 1.25 : 1) * (areaF > 0.45 ? 0.3 : 1);
+      out.push({ x: (cp.x0 * g) / scale, y: (cp.y0 * g) / scale, w: (cw * g) / scale, h: (ch * g) / scale, score, aspect });
+    }
+    out.sort((a, b) => b.score - a.score);
+    page._pics = out;
+    return out.slice(0, max);
+  };
+
   Src.words = async (page) => {
     if (!page.wordsFn) return [];
     if (!page._words)
@@ -207,7 +295,7 @@
     // ссылка на координаты слов есть не во всех ответах — собираем её из идентификатора скана
     const svcId = (base.split("/iiif/")[1] || "").replace(/:/g, "/");
     const wordsUrl = r.word_coordinates_url
-      ? r.word_coordinates_url.replace(/&q=[^&]*/, "")
+      ? r.word_coordinates_url.replace(/&q=[^&]*/, "").replace(/&relevant_snippet=[^&]*/, "")
       : svcId.startsWith("service/ndnp/")
         ? `https://tile.loc.gov/text-services/word-coordinates-service?segment=/${svcId}.xml&format=alto_xml`
         : "";

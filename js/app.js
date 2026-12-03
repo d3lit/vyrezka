@@ -104,6 +104,7 @@
           { class: "muted" },
           "Без ключа истории сочиняются по встроенным сюжетам. С ключом Claude API сценарий пишет Claude: он читает найденные в архивах обрывки и придумывает связный сюжет. Ключ хранится только в этом браузере и отправляется только на api.anthropic.com. Ключ можно получить на console.anthropic.com.",
         ),
+        h("p", { class: "muted small" }, "Нет Claude? ", h("a", { href: U.CLAUDE_REF, target: "_blank", rel: "noopener" }, "Зарегистрируйтесь по приглашению ↗"), " — с аккаунтом claude.ai работает и Les.Story, сценарный мастер для проработки историй."),
         h("label", { class: "field" }, h("span", {}, "Ключ Claude API"), key),
         h("label", { class: "field" }, h("span", {}, "Модель"), model),
         h("h2", {}, "Озвучка — ElevenLabs"),

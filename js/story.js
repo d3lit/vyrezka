@@ -78,7 +78,12 @@
       ...V.Lib.list("word").filter((s) => s.meta.text && phraseWords.includes(String(s.meta.text).toLowerCase())).map((s) => s.id),
     ];
     let scene;
-    if (look.id && look.id !== "auto" && V.Gen.FLAVORS[look.id]) {
+    const heads = lib.filter((s) => s.meta && s.meta.headline).map((s) => s.id);
+    if ((look.id === "chronicle" || look.id === "newsreel") && heads.length) {
+      const pics = lib.filter((s) => !(s.meta && s.meta.headline) && s.kind !== "word").map((s) => s.id);
+      const actors = pics.filter((id) => (V.Lib.get(id).meta || {}).character);
+      scene = V.Gen.chronicle({ headlines: heads.slice(0, 2), pool: actors.length ? actors : pics.filter((id) => (V.Lib.get(id).meta || {}).silhouette), layout: i % 2 ? "right" : "left", seed: r.int(1, 1e9), aspect });
+    } else if (look.id && look.id !== "auto" && V.Gen.FLAVORS[look.id]) {
       scene = V.Gen.frame({ look: look.id, layout: St.layoutFor(sc, i, n), pool: ids, words, phrase: sc.phrase || "", seed: r.int(1, 1e9), aspect, palette: look.palette, capZone: look.cap === "intertitle" ? 0.06 : 0.22 });
     } else {
       const style = V.Gen.STYLES[sc.style] ? (sc.style === "ransom" && !sc.phrase ? "dada" : sc.style) : "dada";
@@ -1572,7 +1577,7 @@
         continue;
       }
       const key = Object.keys(DICT)
-        .filter((k) => raw.startsWith(k))
+        .filter((k) => raw.startsWith(k) && (k.length > 4 || raw.length <= k.length + 3))
         .sort((a, b) => b.length - a.length)[0];
       if (key) out.push(DICT[key]);
     }
@@ -1813,6 +1818,15 @@
     const ids = await V.Cutter.autoCutPage(doc, page, n, {
       seed: r.int(1, 1e9),
     });
+    // настоящий заголовок полосы — по ключевым словам сцены, иначе самый крупный
+    if (page.wordsFn) {
+      try {
+        const hid = await St.cutHeadline(doc, page, kw, r);
+        if (hid) ids.unshift(hid);
+      } catch (e) {
+        /* без заголовка — тоже сцена */
+      }
+    }
     // слова лозунга — из этой же страницы, если есть распознанный текст
     if (sc.style === "ransom" && sc.phrase && page.wordsFn) {
       try {
@@ -1861,6 +1875,20 @@
     }
     return { ids, doc };
   }
+  /** Вырезать заголовок полосы: блок с ключевым словом сцены или самый крупный читаемый */
+  St.cutHeadline = async (doc, page, kws = [], r = U.rng(Date.now())) => {
+    const hs = await V.Src.headlines(page, { limit: 25, minRatio: 1.6 });
+    if (!hs.length) return null;
+    const ok = (h) => h.text.replace(/[^\p{L}]/gu, "").length >= 8 && h.text.split(" ").length >= 3 && h.w / h.h > 1.6 && h.y > (page.height || 1e9) * 0.08;
+    const low = kws.map((k) => String(k).toLowerCase()).filter((k) => k.length > 2);
+    const byKw = hs.filter(ok).find((h) => low.some((k) => h.text.toLowerCase().includes(k.slice(0, Math.max(4, k.length - 2)))));
+    // без совпадения по теме заголовок не берём: случайный (реклама, объявление, шапка) только путает
+    const b = byKw;
+    if (!b) return null;
+    const { canvas } = await V.Src.cutBlock(page, b, { pad: 0.22, maxSide: 1400 });
+    const c = V.Cut.make(canvas, V.Cut.rect(0, 0, canvas.width, canvas.height), { edge: "clean", border: Math.max(4, canvas.height * 0.03), seed: r.int(1, 1e9) });
+    return V.Lib.add(c, { title: doc.title, date: doc.date, source: doc.source, link: doc.link, license: doc.license, text: b.text, headline: true, byKeyword: !!byKw }, "cut");
+  };
   function fillCaption(sc, doc, all, r) {
     const kws = [...(sc.keywords_en || []), ...(sc.keywords_ru || [])];
     const fr = U.fragments(doc.text || "", { keywords: kws });
@@ -1919,7 +1947,20 @@
     try {
       await P.fontsReady;
       let plan;
-      if (o.useAI) {
+      if (o.les) {
+        plan = V.Les.toPlan(o.les, { count: o.count });
+        log(`Проект Les.Story «${plan.title}»: ${plan.scenes.length} сцен по битам, персонажей в кадре — ${plan.cast.length}`, "ok");
+        if (o.useAI) {
+          log("Claude сжимает биты в подписи для диктора…");
+          try {
+            plan = await V.AI.adaptLes(plan, { signal: ctl.signal });
+            log("Подписи и поисковые слова готовы", "ok");
+          } catch (e) {
+            if (ctl.signal.aborted) throw new Error("Отменено");
+            log("Claude недоступен (" + e.message + ") — беру подписи из битов как есть", "err");
+          }
+        }
+      } else if (o.useAI) {
         log("Ищу в архивах материал для Claude…");
         const snippets = [];
         const en = St.toEnglish(o.theme);
@@ -1970,7 +2011,17 @@
       story.capStyle = o.capStyle;
       story.look = o.look;
       St.open(story);
-      const scenes = plan.scenes.slice(0, o.count);
+      const scenes = plan.scenes.slice(0, o.les ? plan.scenes.length : o.count);
+      const castIds = {};
+      if (o.cast !== false && plan.cast && plan.cast.length) {
+        log(`Кастинг: ищу в газетах «актёров» для ${plan.cast.length} персонажей…`);
+        const got = await V.Cast.all(plan.cast, { from: o.from, to: o.to, used: cx.used, log, signal: ctl.signal });
+        for (const [k, v] of Object.entries(got)) {
+          castIds[k] = v.id;
+          if (v.doc) addCredit(v.doc);
+        }
+        story.cast = plan.cast.map((c) => ({ id: c.id, name: c.name, scrap: castIds[c.id] || null }));
+      }
       // сцены собираются параллельно (по три), но каждая со своим источником
       const lim = U.limiter(3);
       const withTimeout = (pr, ms) =>
@@ -2000,6 +2051,8 @@
       const look = St.LOOKS[o.look] || St.LOOKS.auto;
       scenes.forEach((sc, i) => {
         const got = gathered[i];
+        const actors = (sc.cast || []).map((id) => castIds[id]).filter(Boolean);
+        if (actors.length) got.ids = [...actors, ...got.ids.filter((id) => !actors.includes(id))].slice(0, 7);
         story.scenes.push(St.buildScene(sc, got.ids, i, { look, aspect: o.aspect, seed: r.int(1, 1e9), caption: fillCaption(sc, got.doc, gathered, r) }));
       });
       log("Готово! Нажмите «Смотреть».", "ok");
@@ -2214,9 +2267,46 @@
         capStyle: $("#sCap").value, look: $("#sLook").value,
         aspect: $("#sAspect").value,
         useAI: $("#sAI").checked,
+        les: St.les || null,
+        cast: $("#sCast").checked,
       });
     });
     $("#sStop").addEventListener("click", () => St.abort && St.abort.abort());
+    // этап проработки в Les.Story
+    const lesShow = () => {
+      const P = St.les;
+      $("#lesStage").classList.toggle("on", !!P);
+      $("#lesDrop").hidden = !P;
+      $("#sTheme").disabled = !!P;
+      if (!P) {
+        $("#lesInfo").textContent = "Продумайте структуру, персонажей и места в Les.Story, сохраните проект (Файл → JSON) и загрузите сюда: сцены соберутся по битам, а у каждого персонажа будет свой «актёр» из старых газет.";
+        return;
+      }
+      const plan = V.Les.toPlan(P);
+      $("#lesInfo").textContent = `«${plan.title}» — сцен: ${plan.scenes.length}, персонажей в кадре: ${plan.cast.length}${plan.cast.length ? " (" + plan.cast.map((c) => c.name).join(", ") + ")" : ""}. Нажмите «Сочинить и собрать».`;
+      $("#sCount").value = plan.scenes.length;
+    };
+    $("#lesFile").addEventListener("change", async (e) => {
+      const f = e.target.files[0];
+      e.target.value = "";
+      if (!f) return;
+      try {
+        const P = JSON.parse(await f.text());
+        if (!V.Les.is(P)) throw new Error("Это не проект Les.Story");
+        V.Les.toPlan(P);
+        St.les = P;
+        lesShow();
+        U.toast("Проект Les.Story загружен", "ok");
+      } catch (er) {
+        U.toast(er.message, "err");
+      }
+    });
+    $("#lesDrop").addEventListener("click", () => { St.les = null; lesShow(); });
+    $("#lesSend").addEventListener("click", () => {
+      const st = St.story;
+      if (!st || !st.scenes.length) return U.toast("Сначала соберите историю — её можно будет доработать в Les.Story");
+      V.Les.download({ title: st.title, scenes: st.scenes.map((sc) => ({ caption: sc.caption, full: sc.full || sc.caption })), cast: st.cast || [] });
+    });
     $("#sCap").addEventListener("change", (e) => {
       St.story.capStyle = e.target.value;
       St.changed();
