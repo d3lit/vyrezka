@@ -109,6 +109,7 @@
         h("label", { class: "field" }, h("span", {}, "Модель"), model),
         h("h2", {}, "Озвучка — ElevenLabs"),
         h("p", { class: "muted" }, "Лучшее качество русской речи по сравнениям 2026 года — у ElevenLabs и Яндекс SpeechKit. С ключом ElevenLabs кнопка «Озвучить» в «Историях» начитает заставку и все сцены. Голос — ID из библиотеки ElevenLabs (по умолчанию George; русские дикторы есть в Voice Library). Ключ хранится только в этом браузере и отправляется только на api.elevenlabs.io. Без ключа можно загрузить свои файлы озвучки из любого сервиса в карточки сцен."),
+        h("p", { class: "muted small" }, "Нет ElevenLabs? ", h("a", { href: U.ELEVEN_REF, target: "_blank", rel: "noopener sponsored" }, "Зарегистрируйтесь по приглашению ↗"), " (партнёрская ссылка)."),
         h("label", { class: "field" }, h("span", {}, "Ключ ElevenLabs API"), elKey),
         h("div", { class: "row2" }, h("label", { class: "field" }, h("span", {}, "ID голоса"), elVoice), h("label", { class: "field" }, h("span", {}, "Модель"), elModel)),
         h("h2", {}, "Europeana"),
@@ -118,6 +119,8 @@
           "Работает на общем демо-ключе. Если он упрётся в лимит — получите бесплатный ключ на pro.europeana.eu.",
         ),
         h("label", { class: "field" }, h("span", {}, "Ключ Europeana API"), eu),
+        h("h2", {}, "Ещё нейросети студии"),
+        h("p", { class: "muted small" }, "Чем мы пользуемся вне «Вырезки»: ", h("a", { href: U.MAGNIFIC_REF, target: "_blank", rel: "noopener sponsored" }, "Magnific ↗"), " — озвучка, апскейл и обработка картинок; ", h("a", { href: U.HIGGS_REF, target: "_blank", rel: "noopener sponsored" }, "Higgsfield ↗"), " — генерация видео и картинок. Ссылки партнёрские: регистрация по ним поддерживает проект."),
         h("h2", {}, "Данные"),
         h(
           "p",

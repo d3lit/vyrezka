@@ -284,6 +284,10 @@ window.V = window.V || {};
   };
   /** Приглашение в Claude для тех, у кого его ещё нет (реферальная ссылка автора проекта) */
   U.CLAUDE_REF = "https://claude.ai/referral/lO-RI6Xuuw?s=claude_ai";
+  /** Партнёрские ссылки автора проекта на другие нейросети студии */
+  U.ELEVEN_REF = "https://try.elevenlabs.io/jo39m6nyd710";
+  U.MAGNIFIC_REF = "https://referral.magnific.com/mzbaeePK";
+  U.HIGGS_REF = "https://higgsfield.ai?fpr=den-901ad0";
   U.cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
   U.titleCase = (s) =>
     String(s || "")
