@@ -153,6 +153,7 @@
       license: m.license || "",
     });
   }
+  St.addCredit = addCredit;
   St.open = (story) => {
     St.story = story;
     St.t = 0;
@@ -2010,6 +2011,7 @@
       story.aspect = o.aspect;
       story.capStyle = o.capStyle;
       story.look = o.look;
+      story.years = [o.from, o.to];
       St.open(story);
       const scenes = plan.scenes.slice(0, o.les ? plan.scenes.length : o.count);
       const castIds = {};
@@ -2053,7 +2055,14 @@
         const got = gathered[i];
         const actors = (sc.cast || []).map((id) => castIds[id]).filter(Boolean);
         if (actors.length) got.ids = [...actors, ...got.ids.filter((id) => !actors.includes(id))].slice(0, 7);
-        story.scenes.push(St.buildScene(sc, got.ids, i, { look, aspect: o.aspect, seed: r.int(1, 1e9), caption: fillCaption(sc, got.doc, gathered, r) }));
+        const built = St.buildScene(sc, got.ids, i, { look, aspect: o.aspect, seed: r.int(1, 1e9), caption: fillCaption(sc, got.doc, gathered, r) });
+        // для пакета запросов к Higgsfield: о чём сцена и в каком она настроении
+        built.full = sc.full || sc.caption || "";
+        built.kw = (sc.keywords_en || []).slice(0, 4);
+        built.mood = sc.mood || "";
+        built.place = sc.place || "";
+        built.castIds = (sc.cast || []).slice();
+        story.scenes.push(built);
       });
       log("Готово! Нажмите «Смотреть».", "ok");
       St.changed();

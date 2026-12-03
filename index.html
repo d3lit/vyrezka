@@ -201,6 +201,13 @@
         </div>
         <label class="check"><input type="checkbox" id="sCast" checked> <span>Кастинг персонажей из газет</span></label>
         <button class="btn sm" id="lesSend" title="Скачать текущую историю как проект Les.Story, чтобы доработать структуру">Отправить историю в Les.Story</button>
+        <div class="higgs-stage">
+          <p class="muted small"><b>Higgsfield</b> — дорисовать сценам иллюстрации в стиле газетной гравюры. Безлимит Higgsfield работает в Claude chat и Cowork: скачайте пакет, вставьте текст в чат с подключённым Higgsfield, а готовые картинки верните сюда. <a href="https://higgsfield.ai?fpr=den-901ad0" target="_blank" rel="noopener sponsored">Higgsfield ↗</a> <span class="muted">(партнёрская ссылка)</span></p>
+          <div class="row">
+            <button class="btn sm grow" id="hfPack" title="Текст запроса для Claude chat и портреты актёров">Пакет для Higgsfield</button>
+            <label class="btn sm grow" title="Картинки с именами vz-scene-01.png, vz-scene-02.png…">Вернуть картинки<input type="file" id="hfImport" accept="image/*" multiple hidden></label>
+          </div>
+        </div>
       </div>
       <label class="field"><span>О чём</span><input id="sTheme" placeholder="дирижабль, Париж, пропавший изобретатель"></label>
       <div class="row2">
@@ -277,6 +284,7 @@
 <script src="js/desk.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/lesstory.js"></script>
+<script src="js/higgs.js"></script>
 <script src="js/design.js"></script>
 <script src="js/beats.js"></script>
 <script src="js/voice.js"></script>

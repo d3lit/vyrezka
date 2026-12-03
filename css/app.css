@@ -1375,3 +1375,5 @@ input[type="color"] {
 .les-stage p { margin: 0; line-height: 1.35; }
 .les-stage.on { background: rgba(215, 38, 30, 0.1); border-color: #d7261e; }
 .small { font-size: 12px; }
+.higgs-stage { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line, #ccc); }
+.higgs-stage .row { display: flex; gap: 6px; }
