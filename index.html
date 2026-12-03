@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Вырезка — студия газетных коллажей</title>
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-scissors" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></symbol>
+  <symbol id="i-rect" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" stroke-dasharray="3 2"/></symbol>
+  <symbol id="i-lasso" viewBox="0 0 24 24"><path d="M7 21c0-2 1-3 3-3M12 17c5 0 9-3 9-7s-4-7-9-7-9 3-9 7c0 2 1 4 3 5"/><circle cx="9" cy="17.5" r="1.6"/></symbol>
+  <symbol id="i-poly" viewBox="0 0 24 24"><path d="M4 18 7 5l8 3 5 9-9 3z"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 12V5a1.5 1.5 0 0 1 3 0v6M11 10V3.5a1.5 1.5 0 0 1 3 0V10M14 10V5a1.5 1.5 0 0 1 3 0v8c0 4-3 7-6.5 7S5 18 4 15l-1.5-4a1.4 1.4 0 0 1 2.5-1.2L8 13"/></symbol>
+  <symbol id="i-words" viewBox="0 0 24 24"><rect x="3" y="6" width="8" height="5"/><rect x="13" y="6" width="8" height="5"/><rect x="5" y="14" width="11" height="5"/></symbol>
+  <symbol id="i-auto" viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 4h4v16H7zM14 4h4v16h-4z" fill="currentColor"/></symbol>
+  <symbol id="i-rec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="currentColor"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v12M6 11l6 6 6-6M4 20h16"/></symbol>
+  <symbol id="i-dice" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.3" fill="currentColor"/><circle cx="16" cy="16" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.2.9-4.5 4.3 1 6.1L12 17l-5.5 2.9 1-6.1L3 9.5l6.2-.9z"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16"/><path d="M7 4v16M17 4v16M3 8h4M3 12h4M3 16h4M17 8h4M17 12h4M17 16h4"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M6 9l6-6 6 6M4 20h16"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12"/><path d="M4 16V4h12"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/></symbol>
+  <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></symbol>
+  <symbol id="i-shape" viewBox="0 0 24 24"><circle cx="9" cy="9" r="5"/><path d="M13 13h8v8h-8z"/></symbol>
+  <symbol id="i-tape" viewBox="0 0 24 24"><path d="M4 9 18 4l2 6-14 5z"/></symbol>
+  <symbol id="i-feather" viewBox="0 0 24 24"><path d="M20 4C10 4 6 10 5 19M5 19l3-3M9 15c6 0 9-4 11-11"/></symbol>
+</svg>
+
+<header class="top">
+  <div class="logo" aria-label="Вырезка"><span>В</span><span>ы</span><span>р</span><span>е</span><span>з</span><span>к</span><span>а</span></div>
+  <nav class="tabs" role="tablist" aria-label="Разделы">
+    <button role="tab" data-tab="archive" class="on" aria-selected="true">Архив</button>
+    <button role="tab" data-tab="cutter" aria-selected="false">Ножницы</button>
+    <button role="tab" data-tab="desk" aria-selected="false">Стол</button>
+    <button role="tab" data-tab="story" aria-selected="false">Истории</button>
+  </nav>
+  <div class="top-act">
+    <span class="lib-count" id="libCount" title="Вырезок в библиотеке">0</span>
+    <button class="iconbtn light" id="btnHelp" title="Как это работает" aria-label="Справка">?</button>
+    <button class="iconbtn light" id="btnSettings" title="Настройки" aria-label="Настройки"><svg><use href="#i-gear"/></svg></button>
+  </div>
+</header>
+
+<main>
+  <!-- ================= АРХИВ ================= -->
+  <section class="tab on" id="tab-archive" role="tabpanel">
+    <form class="arch-bar" id="archForm">
+      <div class="src-chips" id="srcChips" role="radiogroup" aria-label="Источник"></div>
+      <div class="arch-fields">
+        <label class="field grow"><span>Что ищем</span><input id="aQ" type="search" placeholder="дирижабль, цирк, moon, fashion…" autocomplete="off"></label>
+        <label class="field"><span>Подборка</span><select id="aPreset"></select></label>
+        <label class="field" id="aLangWrap"><span>Язык</span><select id="aLang"></select></label>
+        <label class="field yr"><span>Год с</span><input id="aFrom" type="number" inputmode="numeric" min="1500" max="2030" placeholder="1900"></label>
+        <label class="field yr"><span>Год по</span><input id="aTo" type="number" inputmode="numeric" min="1500" max="2030" placeholder="1940"></label>
+        <button class="btn primary" type="submit" id="aGo">Искать</button>
+        <label class="btn" title="Загрузить свои сканы"><svg><use href="#i-upload"/></svg> Свои сканы<input type="file" id="aFiles" accept="image/*" multiple hidden></label>
+      </div>
+    </form>
+    <div class="arch-body">
+      <div class="arch-main">
+        <p class="src-about" id="srcAbout"></p>
+        <div class="results" id="aResults"></div>
+        <div class="more-row"><button class="btn" id="aMore" hidden>Показать ещё</button></div>
+      </div>
+      <aside class="panel arch-side">
+        <h2>Письмо из газет</h2>
+        <p class="muted">Напишите фразу — каждое слово найдётся в настоящих газетах Библиотеки Конгресса и будет вырезано из скана. Лучше всего работают английские слова; русские наберутся буквами из Типографии.</p>
+        <label class="field"><span>Фраза</span><textarea id="phraseIn" rows="3" placeholder="we will meet at midnight"></textarea></label>
+        <div class="row">
+          <label class="field yr"><span>Год с</span><input id="phFrom" type="number" value="1880"></label>
+          <label class="field yr"><span>Год по</span><input id="phTo" type="number" value="1940"></label>
+        </div>
+        <button class="btn ink wide" id="phraseGo"><svg><use href="#i-scissors"/></svg> Вырезать слова</button>
+        <div class="phrase-out" id="phraseOut"></div>
+        <hr>
+        <h2>Как пользоваться</h2>
+        <ol class="steps">
+          <li><b>Архив</b> — найдите газету или журнал. Карточка открывается в Ножницах.</li>
+          <li><b>Ножницы</b> — вырежьте рамкой, лассо, по словам или автонарезкой.</li>
+          <li><b>Стол</b> — соберите коллаж одним нажатием и оживите его.</li>
+          <li><b>Истории</b> — сочините историю из вырезок и запишите фильм.</li>
+        </ol>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ================= НОЖНИЦЫ ================= -->
+  <section class="tab" id="tab-cutter" role="tabpanel">
+    <aside class="panel cut-tools">
+      <h2>Инструмент</h2>
+      <div class="toolgrid" id="cutTools">
+        <button class="tool on" data-tool="rect" title="Рамка (R)"><svg><use href="#i-rect"/></svg><span>Рамка</span></button>
+        <button class="tool" data-tool="lasso" title="Лассо (L)"><svg><use href="#i-lasso"/></svg><span>Лассо</span></button>
+        <button class="tool" data-tool="poly" title="Многоугольник (P): щелчки, Enter — вырезать"><svg><use href="#i-poly"/></svg><span>Углы</span></button>
+        <button class="tool" data-tool="words" title="Слова (W)"><svg><use href="#i-words"/></svg><span>Слова</span></button>
+        <button class="tool" data-tool="hand" title="Рука (пробел)"><svg><use href="#i-hand"/></svg><span>Рука</span></button>
+      </div>
+      <h2>Край</h2>
+      <div class="seg" id="cutEdge">
+        <button data-v="torn" class="on">рваный</button><button data-v="clean">ровный</button><button data-v="pinking">зубцы</button><button data-v="silhouette" title="Объект по контуру — нужна модель на локальном сервере">силуэт</button>
+      </div>
+      <label class="check"><input type="checkbox" id="cutBorder"> белая кайма</label>
+      <h2>Обработка</h2>
+      <select id="cutProc" class="sel">
+        <option value="none">как в оригинале</option><option value="bw">чёрно-белая</option><option value="sepia">сепия</option>
+        <option value="xerox">ксерокс</option><option value="halftone">газетный растр</option><option value="blue">синька</option><option value="red">кумач</option>
+      </select>
+      <label class="check"><input type="checkbox" id="cutHQ" checked> вырезать в высоком качестве</label>
+      <div class="words-box" id="wordsBox" hidden>
+        <h2>Слова на странице</h2>
+        <label class="field"><span>Найти</span><input id="wFind" type="search" placeholder="слово"></label>
+        <p class="muted" id="wInfo"></p>
+        <button class="btn sm wide" id="wCutAll" disabled>Вырезать все найденные</button>
+      </div>
+      <h2>Автонарезка</h2>
+      <div class="row"><input type="range" id="autoN" min="2" max="16" value="6" aria-label="Сколько кусков"><output id="autoNOut">6</output></div>
+      <button class="btn ink wide" id="autoCut"><svg><use href="#i-auto"/></svg> Нарезать страницу</button>
+      <button class="btn wide" id="wholePage">Взять страницу целиком</button>
+    </aside>
+    <div class="cut-main">
+      <div class="cut-head">
+        <div class="cut-title"><b id="docTitle">Страница не выбрана</b> <span id="docMeta" class="muted"></span></div>
+        <div class="zoom"><button class="iconbtn" id="zOut" aria-label="Отдалить">−</button><button class="btn sm" id="zFit">По размеру</button><button class="iconbtn" id="zIn" aria-label="Приблизить">+</button></div>
+      </div>
+      <div class="cut-view mat" id="cutView"><canvas id="cutCanvas"></canvas>
+        <div class="empty" id="cutEmpty"><p>Откройте газету в Архиве — или возьмите свежий тираж <button class="btn sm" id="cutTypo">из Типографии</button></p></div>
+        <div class="busy" id="cutBusy" hidden>Загружаю скан…</div>
+      </div>
+      <div class="pages" id="cutPages"></div>
+    </div>
+    <aside class="panel lib-panel" id="cutLib"></aside>
+  </section>
+
+  <!-- ================= СТОЛ ================= -->
+  <section class="tab" id="tab-desk" role="tabpanel">
+    <aside class="panel desk-left">
+      <h2>Генератор</h2>
+      <div class="styles" id="genStyles"></div>
+      <div class="row2">
+        <label class="field"><span>Кусков</span><input type="number" id="gCount" min="1" max="40" value="9"></label>
+        <label class="field"><span>Формат</span><select id="gAspect"><option>16:9</option><option>1:1</option><option>4:5</option><option>9:16</option><option>3:2</option></select></label>
+      </div>
+      <label class="field"><span>Палитра</span><select id="gPal"></select></label>
+      <label class="field"><span>Надпись (необязательно)</span><input id="gPhrase" placeholder="например: ГОРОД НЕ СПИТ"></label>
+      <div class="row">
+        <button class="btn primary grow" id="gGo">Собрать коллаж</button>
+        <button class="iconbtn" id="gDice" title="Другой вариант" aria-label="Другой вариант"><svg><use href="#i-dice"/></svg></button>
+      </div>
+      <p class="muted small">Берёт вырезки, отмеченные звёздочкой, а если их нет — все. Пустая библиотека наполнится из Типографии.</p>
+      <h2>Добавить</h2>
+      <div class="row add-row">
+        <button class="btn sm" id="addText"><svg><use href="#i-text"/></svg> Надпись</button>
+        <button class="btn sm" id="addShape"><svg><use href="#i-shape"/></svg> Фигура</button>
+        <button class="btn sm" id="addTape"><svg><use href="#i-tape"/></svg> Скотч</button>
+      </div>
+      <div class="lib-panel inner" id="deskLib"></div>
+    </aside>
+    <div class="desk-center">
+      <div class="stage mat" id="stage"><canvas id="stageCanvas" tabindex="0" aria-label="Коллаж: перетаскивайте вырезки, тяните за уголок, чтобы повернуть и масштабировать"></canvas></div>
+      <div class="timeline">
+        <button class="iconbtn" id="tPlay" aria-label="Воспроизвести"><svg><use href="#i-play"/></svg></button>
+        <input type="range" id="tScrub" min="0" max="1000" value="0" aria-label="Время">
+        <span class="tc" id="tTime">0.0 с</span>
+        <label class="field inline"><span>Длина</span><input type="number" id="tDur" min="1" max="60" step="0.5" value="6"></label>
+        <label class="field inline"><span>Анимация</span><select id="tAnim"></select></label>
+        <div class="spacer"></div>
+        <button class="iconbtn" id="tUndo" title="Отменить (Ctrl+Z)" aria-label="Отменить"><svg><use href="#i-undo"/></svg></button>
+        <button class="iconbtn" id="tRedo" title="Повторить (Ctrl+Shift+Z)" aria-label="Повторить"><svg><use href="#i-redo"/></svg></button>
+        <button class="btn sm" id="tPng"><svg><use href="#i-down"/></svg> PNG</button>
+        <button class="btn sm" id="tGif"><svg><use href="#i-down"/></svg> GIF</button>
+        <button class="btn sm" id="tVideo"><svg><use href="#i-rec"/></svg> Видео</button>
+        <button class="btn sm ink" id="tToStory"><svg><use href="#i-film"/></svg> В историю</button>
+      </div>
+    </div>
+    <aside class="panel desk-right" id="inspector"></aside>
+  </section>
+
+  <!-- ================= ИСТОРИИ ================= -->
+  <section class="tab" id="tab-story" role="tabpanel">
+    <aside class="panel story-left">
+      <h2>Сочинить историю</h2>
+      <label class="field"><span>О чём</span><input id="sTheme" placeholder="дирижабль, Париж, пропавший изобретатель"></label>
+      <div class="row2">
+        <label class="field"><span>Жанр</span><select id="sGenre"></select></label>
+        <label class="field"><span>Сцен</span><input type="number" id="sCount" min="2" max="12" value="5"></label>
+      </div>
+      <div class="row2">
+        <label class="field"><span>Год с</span><input type="number" id="sFrom" value="1895"></label>
+        <label class="field"><span>Год по</span><input type="number" id="sTo" value="1935"></label>
+      </div>
+      <fieldset class="field"><legend>Откуда брать вырезки</legend>
+        <div class="checks" id="sSources"></div>
+      </fieldset>
+      <label class="field"><span>Стилистика</span><select id="sLook"></select></label>
+      <div class="row2">
+        <label class="field"><span>Подписи</span><select id="sCap"><option value="intertitle">интертитры немого кино</option><option value="label">машинка внизу</option><option value="ransom">буквы-анонимки</option><option value="headline">газетный заголовок</option><option value="comic">плашка комикса</option><option value="band">плашка внизу</option></select></label>
+        <label class="field"><span>Формат</span><select id="sAspect"><option>16:9</option><option>1:1</option><option>9:16</option><option>4:5</option></select></label>
+      </div>
+      <label class="check ai-check"><input type="checkbox" id="sAI"> <span>Текст пишет Claude <small class="muted" id="sAIHint">(нужен ключ в настройках)</small></span></label>
+      <div class="row">
+        <button class="btn primary grow" id="sGo"><svg><use href="#i-feather"/></svg> Сочинить и собрать</button>
+        <button class="btn" id="sStop" hidden>Стоп</button>
+      </div>
+      <ol class="log" id="sLog" aria-live="polite"></ol>
+      <hr>
+      <h2>Мои истории</h2>
+      <div class="row">
+        <button class="btn sm" id="sNew"><svg><use href="#i-plus"/></svg> Новая</button>
+        <button class="btn sm" id="sExport">Экспорт</button>
+        <label class="btn sm">Импорт<input type="file" id="sImport" accept=".json,application/json" hidden></label>
+      </div>
+      <ul class="saved" id="sSaved"></ul>
+    </aside>
+    <div class="story-center">
+      <div class="story-head">
+        <input class="story-title" id="sTitle" value="Без названия" aria-label="Название истории">
+        <div class="spacer"></div>
+        <button class="btn sm" id="pVoice" title="Озвучить заставку и все сцены голосом ElevenLabs">Озвучить</button>
+        <label class="btn sm" title="Музыкальная подложка: приседает под голосом">Музыка<input type="file" id="pMusic" accept="audio/*" hidden></label>
+        <button class="btn sm" id="pGif"><svg><use href="#i-down"/></svg> GIF</button>
+        <button class="btn sm" id="pVideo"><svg><use href="#i-rec"/></svg> Записать фильм</button>
+      </div>
+      <div class="stage mat" id="player"><canvas id="playerCanvas" aria-label="Просмотр истории"></canvas>
+        <div class="empty" id="storyEmpty"><p>История пока пуста. Сочините её слева или добавьте коллаж со Стола кнопкой «В историю».</p></div>
+      </div>
+      <div class="player-bar">
+        <button class="iconbtn" id="pPrev" aria-label="Предыдущая сцена"><svg><use href="#i-left"/></svg></button>
+        <button class="iconbtn" id="pPlay" aria-label="Смотреть"><svg><use href="#i-play"/></svg></button>
+        <button class="iconbtn" id="pNext" aria-label="Следующая сцена"><svg><use href="#i-right"/></svg></button>
+        <input type="range" id="pScrub" min="0" max="1000" value="0" aria-label="Время истории">
+        <span class="tc" id="pTime">0:00</span>
+        <button class="iconbtn" id="pFull" aria-label="Во весь экран"><svg><use href="#i-full"/></svg></button>
+      </div>
+      <div class="film" id="film"></div>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlg" class="dlg"><form method="dialog" id="dlgForm"><div id="dlgBody"></div></form></dialog>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="js/util.js"></script>
+<script src="js/store.js"></script>
+<script src="js/procedural.js"></script>
+<script src="js/sources.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/generator.js"></script>
+<script src="js/export.js"></script>
+<script src="js/library-ui.js"></script>
+<script src="js/archive.js"></script>
+<script src="js/silhouette.js"></script>
+<script src="js/cutter.js"></script>
+<script src="js/desk.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/design.js"></script>
+<script src="js/beats.js"></script>
+<script src="js/voice.js"></script>
+<script src="js/story.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

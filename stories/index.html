@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Вырезка — 10 историй</title>
+<link rel="stylesheet" href="../css/fonts.css">
+<style>
+/*
+VOICE: афиша кинотеатра повторного фильма — весело и бережно
+IDEA: стена с десятью афишами, наклеенными на зелёный коврик для резки
+PICTURE: сами кадры фильмов, каждая афиша — плеер
+COLOUR and TYPE: газетная бумага, чернь, сигнальный красный; Oswald + Old Standard TT
+LAYOUT: сетка афиш, на телефоне — в одну колонку
+*/
+:root{--paper:#f4f1ea;--ink:#141210;--red:#d7261e;--mat:#1f4036}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--mat);background-image:linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px);background-size:100px 100px;color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+header{background:var(--ink);color:var(--paper);padding:28px max(5vw,16px) 24px}
+h1{font:700 clamp(32px,5vw,52px)/1.05 Oswald,sans-serif;margin:0 0 8px}
+header p{margin:0;max-width:70ch;color:#cfc8b8}
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:28px;padding:32px max(5vw,16px) 60px;max-width:1500px;margin:0 auto}
+article{background:var(--paper);padding:12px 12px 16px;box-shadow:4px 6px 0 rgba(0,0,0,.35)}
+article:nth-child(odd){transform:rotate(-.5deg)}article:nth-child(even){transform:rotate(.4deg)}
+video{width:100%;aspect-ratio:16/9;display:block;background:#000}
+.look{display:inline-block;margin:12px 0 4px;font:600 12.5px/1 Oswald,sans-serif;background:var(--red);color:#fff;padding:4px 8px}
+h2{font:700 26px/1.1 "Old Standard TT",Georgia,serif;margin:6px 0}
+article p{margin:0 0 10px;color:#3d382f}
+.row{display:flex;gap:14px;flex-wrap:wrap;font-size:14px}
+.row a{color:var(--ink);font-weight:600}
+@media (prefers-reduced-motion:reduce){article{transform:none!important}}
+</style>
+</head>
+<body>
+<header>
+<h1>Вырезка: десять историй</h1>
+<p>Каждый фильм склеен из настоящих страниц старых газет и журналов: Библиотека Конгресса США, Internet Archive, а где архив молчал — офлайн-Типография. Файл истории можно открыть в приложении («Истории» → «Импорт»), поправить любую сцену и пересобрать.</p>
+</header>
+<main id="list"></main>
+<script>
+{
+  const LOOKS = { dada: 'Дада-кабаре', constr: 'Конструктивизм', silent: 'Немое кино', noir: 'Нуар', zine: 'Панк-зин', popart: 'Поп-арт комикс', theatre: 'Бумажный театр', blueprint: 'Ретрофутуризм', album: 'Альбом путешественника', newsreel: 'Киножурнал' };
+  const DATA = [{"id": "dada", "title": "Человек, который съел газету", "logline": "Цюрих, 1916. Господин Шмидт завтракает свежими новостями — и новости начинают происходить у него внутри.", "look": "dada", "duration": 49.642857142857146}, {"id": "constr", "title": "Радио для Луны", "logline": "1924 год. Посёлок решает, что молчащая Луна — это непорядок, и строит радиобашню выше облаков.", "look": "constr", "duration": 47.5}, {"id": "silent", "title": "Последний рейс «Авроры»", "logline": "Мелодрама немого кино: певица, механик и гроза над Атлантикой на борту самого длинного дирижабля на свете.", "look": "silent", "duration": 77.82857142857142}, {"id": "noir", "title": "Дело о пропавшем алфавите", "logline": "Нью-Йорк, 1934. Из утренних газет исчезают буквы. Сыщик идёт по следу рассыпанного шрифта.", "look": "noir", "duration": 51.98571428571429}, {"id": "zine", "title": "Бунт объявлений", "logline": "Сорок лет мелкие объявления жили на последней полосе. Однажды ночью они пошли на первую.", "look": "zine", "duration": 47.78571428571428}, {"id": "popart", "title": "Миссис Робинсон против пылесоса", "logline": "1957 год, идеальный пригород. Новый пылесос «Атом-500» выходит из-под контроля. Спасать мир придётся домохозяйке.", "look": "popart", "duration": 46.57142857142857}, {"id": "theatre", "title": "Кит, который хотел в цирк", "logline": "Сказка для бумажного театра: скучающий кит находит в море афишу цирка — и весь город носит воду вёдрами.", "look": "theatre", "duration": 48.285714285714285}, {"id": "mars", "title": "Тихий день для Марса", "logline": "Подлинная история августа 1924 года: Марс подошёл к Земле, и людям предложили замолчать, чтобы его услышать.", "look": "blueprint", "duration": 52.214285714285715}, {"id": "bly", "title": "72 дня вокруг света", "logline": "Подлинная история: в 1889 году репортёр Нелли Блай отправилась обгонять героя Жюля Верна — одна, с одним саквояжем.", "look": "album", "duration": 52.285714285714285}, {"id": "houdini", "title": "Гудини: побег из всего", "logline": "Киножурнал о человеке, которого нельзя запереть: мосты, наручники, тюрьмы — и последнее обещание.", "look": "newsreel", "duration": 50.714285714285715}];
+  const el = (t, a = {}, ...k) => { const e = document.createElement(t); Object.assign(e, a); e.append(...k); return e; };
+  const mm = (s) => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
+  document.getElementById('list').append(...DATA.map((s) => el('article', {},
+    el('video', { src: s.id + '.mp4', poster: s.id + '.jpg', controls: true, preload: 'none' }),
+    el('span', { className: 'look' }, LOOKS[s.look] || s.look),
+    el('h2', {}, s.title),
+    el('p', {}, s.logline),
+    el('div', { className: 'row' }, el('span', {}, mm(s.duration)), el('a', { href: s.id + '.mp4', download: '' }, 'Скачать фильм'), el('a', { href: s.id + '.json', download: '' }, 'Файл истории')))));
+}
+</script>
+</body>
+</html>

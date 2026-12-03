@@ -1,0 +1,8 @@
+{
+  "name": "vyrezka-tools",
+  "private": true,
+  "type": "module",
+  "description": "Локальный сервер «Вырезки»: раздаёт приложение и вырезает силуэты моделью ISNet",
+  "scripts": { "start": "node server.mjs" },
+  "dependencies": { "@imgly/background-removal-node": "1.4.5" }
+}
