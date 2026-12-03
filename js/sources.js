@@ -251,12 +251,16 @@
       const cw = cp.x1 - cp.x0 + 1, ch = cp.y1 - cp.y0 + 1;
       const fill = cp.n / (cw * ch), areaF = (cw * ch) / N;
       if (areaF < 0.012 || cw < GW * 0.07 || ch < GH * 0.05 || fill < 0.4) continue;
+      // внутри много строк текста — это вёрстка из нескольких снимков с подписями, а не один снимок
+      let tin = 0;
+      for (let yy = cp.y0; yy <= cp.y1; yy++) for (let xx = cp.x0; xx <= cp.x1; xx++) tin += text[yy * GW + xx];
+      const layout = tin / (cw * ch) > 0.1;
       const aspect = cw / ch;
       if (aspect > 4 || aspect < 0.2) continue; // линейки и колонтитулы
       if (cp.y0 < GH * 0.1 && aspect > 1.5) continue; // шапка газеты
       // крупные, плотные и «портретные» области лучше
-      const score = Math.sqrt(areaF) * fill * (aspect < 1.4 ? 1.25 : 1) * (areaF > 0.45 ? 0.3 : 1);
-      out.push({ x: (cp.x0 * g) / scale, y: (cp.y0 * g) / scale, w: (cw * g) / scale, h: (ch * g) / scale, score, aspect });
+      const score = Math.sqrt(areaF) * fill * (aspect < 1.4 ? 1.25 : 1) * (areaF > 0.45 ? 0.3 : 1) * (layout ? 0.15 : 1);
+      out.push({ x: (cp.x0 * g) / scale, y: (cp.y0 * g) / scale, w: (cw * g) / scale, h: (ch * g) / scale, score, aspect, layout });
     }
     out.sort((a, b) => b.score - a.score);
     page._pics = out;

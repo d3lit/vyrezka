@@ -128,7 +128,12 @@
       m[i] = out[i] ? 0 : 1;
       cover += m[i];
     }
-    return { m, cover: cover / N };
+    // плотность: доля фигуры в её рамке; куски: сколько крупных областей осталось
+    let x0 = W, y0 = H, x1 = -1, y1 = -1;
+    for (let i = 0; i < N; i++) if (m[i]) { const x = i % W, y = (i / W) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    const solid = x1 < 0 ? 0 : cover / ((x1 - x0 + 1) * (y1 - y0 + 1));
+    const parts = sizes.filter((sz) => sz >= minKeep).length;
+    return { m, cover: cover / N, solid, parts };
   }
   const maskCanvas = (m, W, H) => {
     const c = U.canvas(W, H),
@@ -175,7 +180,7 @@
       .getImageData(0, 0, W, H).data;
     const alpha = new Uint8Array(W * H);
     for (let i = 0; i < alpha.length; i++) alpha[i] = a[i * 4 + 3];
-    const { m, cover } = clean(alpha, W, H);
+    const { m, cover, solid, parts } = clean(alpha, W, H);
     if (cover < 0.03) return { canvas: null, cover };
     const shape = maskCanvas(m, W, H);
     const R = Math.max(3, Math.round(Math.max(W, H) * rim));
@@ -225,6 +230,6 @@
     })();
     const res = U.canvas(bb.x1 - bb.x0 + 1, bb.y1 - bb.y0 + 1);
     res.getContext("2d").drawImage(out, -bb.x0, -bb.y0);
-    return { canvas: res, cover };
+    return { canvas: res, cover, solid, parts };
   };
 })(window.V);
